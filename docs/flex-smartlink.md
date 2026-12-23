@@ -40,7 +40,7 @@ With **Remember login on this device**, the app saves only an encrypted refresh 
    ```
 
    Enter the 64 hexadecimal characters if pairing manually. Colons and spaces are allowed. If the fingerprint changes, verify it locally before replacing it. A fingerprint learned solely from the remote connection cannot establish the radio's identity.
-4. Test the remote connection from a different network. Start with receive only. Check the selected slice and DAX channel, then confirm received audio before considering transmit.
+4. Test the remote connection from a different network. For a receive-only test, switch **Allow transmit** off in SmartLink before connecting. Preview 6 defaults to on and remembers this choice separately from the LAN setting. Check the selected slice and DAX channel, then confirm received audio before considering transmit.
 
 ## Transport and verification
 

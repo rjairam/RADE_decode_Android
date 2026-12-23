@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import yakumo2683.RADEdecode.R
+import yakumo2683.RADEdecode.network.flex.FlexPower
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ import yakumo2683.RADEdecode.ui.theme.*
 @Composable
 fun TransceiverScreen(viewModel: TransceiverViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val rig by viewModel.rigState.collectAsState()
     val context = LocalContext.current
 
     var hasAudioPermission by remember {
@@ -66,6 +68,8 @@ fun TransceiverScreen(viewModel: TransceiverViewModel = viewModel()) {
 
     TransceiverContent(
         state = state,
+        power = rig.flexPower?.takeIf { rig.connected && !state.flexRxOnly },
+        onPowerChange = viewModel::setFlexPower,
         onToggleAnalogMonitor = viewModel::toggleAnalogMonitor,
         onToggleTx = { if (state.isTx) viewModel.switchToRx() else viewModel.switchToTx() },
         onHoldPress = viewModel::switchToTx,
@@ -91,7 +95,9 @@ internal fun TransceiverContent(
     onHoldPress: () -> Unit,
     onHoldRelease: () -> Unit,
     onStartStop: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    power: FlexPower? = null,
+    onPowerChange: (Int) -> Unit = {}
 ) {
     // Engine is doing something — including the TX→RX hand-over (EOO drain +
     // RF tail + PTT release), during which neither flag is set for ~0.3–0.5 s.
@@ -124,6 +130,7 @@ internal fun TransceiverContent(
             // RF metering comes from the radio, independently of the mic level.
             if (state.isTx) {
                 state.txMeters?.let { TxMeterPanel(it) }
+                if (power != null) FlexPowerSlider(power, !state.txSwitching, onPowerChange)
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -203,13 +210,16 @@ internal fun TransceiverContent(
             if (isActive && state.flexRxOnly) {
                 Text("FlexRadio · Receive only", color = Cyan400)
             } else if (isActive) {
+                val hint = stringResource(when {
+                    state.isTx && state.pttHoldMode -> R.string.tx_hint_hold_active
+                    state.isTx -> R.string.tx_hint_active
+                    state.pttHoldMode -> R.string.tx_hint_hold_ready
+                    else -> R.string.tx_hint_ready
+                })
                 Text(
-                    stringResource(when {
-                        state.isTx && state.pttHoldMode -> R.string.tx_hint_hold_active
-                        state.isTx -> R.string.tx_hint_active
-                        state.pttHoldMode -> R.string.tx_hint_hold_ready
-                        else -> R.string.tx_hint_ready
-                    }),
+                    // DAX sends samples directly. The second line about phone volume is for analog audio.
+                    if (power == null) hint else hint.substringBefore('\n') + "\n" +
+                        stringResource(if (state.isTx) R.string.flex_rf_hint_tx else R.string.flex_rf_hint_rx),
                     fontSize = 11.sp,
                     color = OnSurfaceDim,
                     textAlign = TextAlign.Center,

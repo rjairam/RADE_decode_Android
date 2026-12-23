@@ -37,6 +37,22 @@ class FlexControlTest {
         assertTrue(after.update("client 0xABCDEF12 connected client_id=arbitrary|command").clients.isEmpty())
     }
 
+    @Test fun onlyGlobalRfPowerAdvancesReadbackAcrossPartialUpdates() {
+        val power = FlexStatus().update("transmit rfpower=35 tunepower=10")
+            .update("transmit max_power_level=75 tx_rf_power_changes_allowed=1")
+            .update("transmit dax=1 tune=0")
+        assertEquals(35, power.rfPower)
+        assertEquals(75, power.powerLimit)
+        assertTrue(power.powerAllowed)
+        assertFalse(power.tune)
+        assertEquals(1L, power.powerRevision)
+        assertEquals(power, power.update("transmit band 2 band_name=80 rfpower=90 tunepower=15"))
+        assertEquals(power, power.update("transmit tunepower=42"))
+        assertEquals(2L, power.update("transmit rfpower=35").powerRevision)
+        assertNull(power.update("transmit rfpower=-1").rfPower)
+        assertNull(power.update("transmit max_power_level=101").powerLimit)
+    }
+
     @Test fun receiveOnlyNeverSelectsTransmitter() = runBlocking<Unit> {
         FakeFlexRadio().use { radio ->
             val ctl = FlexControl(radio.connect())
@@ -44,6 +60,8 @@ class FlexControlTest {
             assertEquals(0x84000012.toInt(), streams.rxId)
             assertNull(streams.txId)
             assertFalse(ctl.txReady)
+            assertEquals(FlexPower(35, 75, false), ctl.state.value.flexPower)
+            assertFalse(ctl.setPower(20))
             assertEquals(51234, radio.udpPort)
             assertFalse(ctl.setPtt(true))
             assertTrue(ctl.tune(7_177_000))
@@ -53,6 +71,120 @@ class FlexControlTest {
             radio.expect("slice remove 2")
             assertTrue(radio.commands.none { it.startsWith("transmit") || it.startsWith("xmit") ||
                 it.contains("dax_tx") || it.contains("tx=") })
+        }
+    }
+
+    @Test fun rfPowerUsesReadbackAndRefreshesAfterBandChangeWithoutWritingSavedLevels() = runBlocking<Unit> {
+        FakeFlexRadio().use { radio ->
+            val ctl = FlexControl(radio.connect())
+            ctl.start(51234, enableTx = true)
+            assertEquals(FlexPower(35, 75, true), ctl.state.value.flexPower)
+            assertTrue(ctl.setPower(35))
+            assertTrue(radio.commands.none { it.startsWith("transmit set rfpower=") })
+            assertTrue(ctl.setPower(0))
+            assertEquals(FlexPower(0, 75, true), ctl.state.value.flexPower)
+            assertTrue(ctl.setPower(75))
+            assertEquals(FlexPower(75, 75, true), ctl.state.value.flexPower)
+            assertTrue(ctl.txReady)
+            radio.rfPower = 42
+            assertTrue(ctl.tune(7_177_000))
+            assertEquals(FlexPower(42, 75, true), ctl.state.value.flexPower)
+            ctl.shutdown()
+            radio.expect("slice remove 2")
+            assertEquals(listOf("transmit set rfpower=0", "transmit set rfpower=75"),
+                radio.commands.filter { it.startsWith("transmit set rfpower=") })
+            assertTrue(radio.commands.none { it.contains("tunepower") || it.startsWith("xmit") })
+        }
+    }
+
+    @Test fun remotePowerLimitsPermissionsAndTuneAreEnforcedBeforeWriting() = runBlocking<Unit> {
+        FakeFlexRadio().use { radio ->
+            val ctl = FlexControl(radio.connect())
+            ctl.start(51234, enableTx = true)
+            suspend fun update(fields: String, expected: FlexPower) {
+                radio.send("S0|transmit $fields")
+                withTimeout(1000) { ctl.state.first { it.flexPower == expected } }
+            }
+            update("rfpower=12 max_power_level=25", FlexPower(12, 25, true))
+            assertFalse(ctl.setPower(-1))
+            assertFalse(ctl.setPower(26))
+            update("tx_rf_power_changes_allowed=0", FlexPower(12, 25, false))
+            assertFalse(ctl.setPower(20))
+            update("tx_rf_power_changes_allowed=1 tune=1 rfpower=13", FlexPower(13, 25, false))
+            assertFalse(ctl.setPower(20))
+            update("tune=0 max_power_level=0", FlexPower(13, 0, false))
+            assertFalse(ctl.setPower(0))
+            update("max_power_level=25", FlexPower(13, 25, true))
+            assertTrue(radio.commands.none { it.startsWith("transmit set rfpower=") })
+            ctl.shutdown()
+        }
+    }
+
+    @Test fun unkeyBypassesPendingPowerAndMissingReadbackBlocksRekeyUntilConfirmed() = runBlocking<Unit> {
+        FakeFlexRadio().use { radio ->
+            val ctl = FlexControl(radio.connect())
+            ctl.start(51234, enableTx = true)
+            assertTrue(ctl.setPtt(true))
+            radio.holdPowerReadback = true
+            val change = async { ctl.setPower(20) }
+            radio.expect("transmit set rfpower=20")
+            radio.expect("sub tx all", count = 2)
+            assertEquals(20, ctl.state.value.flexPower?.pending)
+            withTimeout(1000) { assertTrue(ctl.setPtt(false)) }
+            assertFalse(change.isCompleted)
+            assertFalse(ctl.txReady)
+            assertFalse(ctl.setPtt(true))
+            assertFalse(ctl.setPower(30))
+            assertFalse(ctl.tune(7_177_000))
+            assertFalse(ctl.setMode(DigitalMode.DIGL))
+            assertFalse(change.await())
+            val uncertain = requireNotNull(ctl.state.value.flexPower)
+            assertEquals(35, uncertain.level)
+            assertNull(uncertain.pending)
+            assertTrue(uncertain.error.isNotBlank())
+            assertFalse(ctl.txReady)
+            assertFalse(ctl.setPtt(true))
+            assertEquals(listOf("xmit 1", "xmit 0"), radio.commands.filter { it.startsWith("xmit") })
+            // The last confirmed value must still cause a write after a lost readback.
+            radio.holdPowerReadback = false
+            assertTrue(ctl.setPower(35))
+            assertEquals(35, radio.rfPower)
+            assertEquals(FlexPower(35, 75, true), ctl.state.value.flexPower)
+            assertTrue(ctl.txReady)
+            ctl.shutdown()
+        }
+    }
+
+    @Test fun confirmedTransmitAllowsPowerChangesButRefusedReadbackBlocksNextPtt() = runBlocking<Unit> {
+        FakeFlexRadio().use { radio ->
+            val ctl = FlexControl(radio.connect())
+            ctl.start(51234, enableTx = true)
+            assertTrue(ctl.setPtt(true))
+            assertTrue(ctl.setPower(18))
+            assertTrue(ctl.state.value.ptt)
+            assertEquals(18, ctl.state.value.flexPower?.level)
+            radio.rejectPowerReadback = true
+            assertFalse(ctl.setPower(17))
+            assertEquals(17, radio.rfPower)
+            assertTrue(ctl.setPtt(false))
+            assertFalse(ctl.txReady)
+            assertFalse(ctl.setPtt(true))
+            ctl.shutdown()
+        }
+    }
+
+    @Test fun rejectedPowerWriteKeepsConfirmedLevelAndClearsPending() = runBlocking<Unit> {
+        FakeFlexRadio(rejectPower = true).use { radio ->
+            val ctl = FlexControl(radio.connect())
+            ctl.start(51234, enableTx = true)
+            assertFalse(ctl.setPower(20))
+            radio.expect("transmit set rfpower=20")
+            val power = requireNotNull(ctl.state.value.flexPower)
+            assertTrue(power.error.isNotBlank())
+            assertNull(power.pending)
+            assertEquals(35, power.level)
+            assertTrue(ctl.txReady)
+            ctl.shutdown()
         }
     }
 
@@ -175,6 +307,7 @@ class FlexControlTest {
             radio.send("S0|slice 2 client_handle=0xBCD01234")
             withTimeout(1000) { lost.await() }
             assertFalse(ctl.setPtt(true))
+            assertFalse(ctl.setPower(20))
             assertFalse(ctl.tune(7_177_000))
             assertFalse(ctl.setMode(DigitalMode.DIGL))
             ctl.shutdown()
@@ -226,6 +359,7 @@ class FlexControlTest {
             radio.send("S0|slice 2 mode=USB")
             withTimeout(1000) { ctl.state.first { it.mode == "USB" } }
             assertFalse(ctl.setPtt(true))
+            assertFalse(ctl.setPower(20))
             assertFalse(ctl.setMode(DigitalMode.DIGU))
             assertTrue(ctl.state.value.modeError.isNotBlank())
             assertTrue(radio.commands.none { it.startsWith("slice set 2 mode=") })
@@ -234,7 +368,7 @@ class FlexControlTest {
         }
     }
 
-    private suspend fun FakeFlexRadio.expect(cmd: String) {
-        withTimeout(2000) { while (cmd !in commands) delay(5) }
+    private suspend fun FakeFlexRadio.expect(cmd: String, count: Int = 1) {
+        withTimeout(2000) { while (commands.count { it == cmd } < count) delay(5) }
     }
 }

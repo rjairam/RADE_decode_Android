@@ -2,6 +2,7 @@
 package yakumo2683.RADEdecode.network
 
 import android.util.Log
+import yakumo2683.RADEdecode.network.flex.FlexPower
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +64,8 @@ class RigController internal constructor(
         val sMeter: Int = 0,       // dB relative to S9 (e.g. -54 = S0, 0 = S9, +20 = S9+20)
         val rfPower: Float = 0f,   // watts
         val error: String = "",
-        val modeError: String = ""
+        val modeError: String = "",
+        val flexPower: FlexPower? = null
     )
 
     private val _state = MutableStateFlow(RigState())

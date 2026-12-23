@@ -83,7 +83,7 @@ project's C implementation ([rade_c](https://github.com/freedv/rade_c)):
 - TX level controls, with ALC guidance in the UI
 
 **Radio connections** (Rig tab)
-- **[FlexRadio preview](docs/flexradio.md)** supports direct SmartSDR control, LAN discovery, SmartLink, slice tuning and DAX audio. It starts in receive-only mode.
+- **[FlexRadio preview](docs/flexradio.md)** supports direct SmartSDR control, LAN discovery, SmartLink, slice tuning, DAX audio, RF power adjustment, and forward power and SWR meters. **Allow transmit** defaults to on. Switch it off before connecting for receive-only operation.
 - **Serial (local):** a USB CAT cable and the bundled **Hamlib 4.7.2** `rigctld`:
   180+ rig models, no PC needed
 - **TCP (rigctld):** a rigctld-compatible server on your network, with a
@@ -186,6 +186,11 @@ On FlexRadio, use **Rig → Mode → DIGL** or **DIGU** to switch sidebands with
 moving the dial. The setting applies to subsequent frequency changes and station
 taps. Select **Auto** to restore the waveform default. Changing the RADE version
 or disconnecting also resets the manual choice.
+
+With **Allow transmit** on, adjust **RF POWER** below the mode selector or under
+the transmit meters. Release the slider to send one change or tap **−** and **+**
+for one percentage point at a time. The radio supplies the current setting and
+limit. The forward power meter shows measured output in watts.
 
 The CAT daemon inside the app accepts connections from the phone itself only
 (127.0.0.1). Other devices on your network cannot reach it.

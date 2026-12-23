@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import yakumo2683.RADEdecode.network.flex.FlexPower
 import yakumo2683.RADEdecode.network.flex.TxMeters
 
 class TransceiverLayoutTest {
@@ -53,7 +54,8 @@ class TransceiverLayoutTest {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.requiredSize(320.dp, 360.dp)) {
-                    TransceiverContent(state.value, {}, {}, {}, {}, {})
+                    TransceiverContent(state.value, {}, {}, {}, {}, {},
+                        power = FlexPower(35, 70, adjustable = true))
                 }
             }
         }
@@ -66,28 +68,38 @@ class TransceiverLayoutTest {
         compose.runOnIdle { state.value = state.value.copy(txMeters = TxMeters()) }
         compose.onNodeWithTag("tx_power").assertTextContains("— W")
         compose.onNodeWithTag("tx_swr").assertTextContains("—")
+        compose.onNodeWithTag("flex_power_slider").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("flex_power_value").assertTextEquals("35%")
         assertEquals(before, compose.onNodeWithTag("tx_control").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag("tx_control").assertIsDisplayed()
         compose.onNodeWithTag("start_stop_control").assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(isTx = false, isRunning = true) }
         compose.onNodeWithTag("tx_power").assertDoesNotExist()
         compose.onNodeWithTag("tx_swr").assertDoesNotExist()
+        compose.onNodeWithTag("flex_power_slider").assertDoesNotExist()
     }
 
     @Test fun holdToTalkStillReleasesAfterTxHeaderReplacesCallsign() {
         val state = mutableStateOf(TransceiverViewModel.UiState(isRunning = true,
             pttHoldMode = true, lastCallsign = "DJ4MO"))
+        val power = mutableStateOf(FlexPower(40, 100, adjustable = true))
         var releases = 0
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.requiredSize(320.dp, 360.dp)) {
                     TransceiverContent(state.value, {}, {},
-                        { state.value = state.value.copy(isTx = true, txMeters = TxMeters()) }, { releases++ }, {})
+                        { state.value = state.value.copy(isTx = true, txMeters = TxMeters()) }, { releases++ }, {},
+                        power = power.value)
                 }
             }
         }
         compose.onNodeWithTag("tx_control").performTouchInput { down(center) }
         compose.waitForIdle()
-        compose.runOnIdle { state.value = state.value.copy(txMeters = TxMeters(42f, 1.2f)) }
+        compose.runOnIdle {
+            state.value = state.value.copy(txMeters = TxMeters(42f, 1.2f))
+            power.value = power.value.copy(pending = 39)
+        }
+        compose.onNodeWithTag("flex_power_slider").assertIsNotEnabled()
         compose.onNodeWithTag("tx_control").assertIsDisplayed().performTouchInput { up() }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(1, releases) }

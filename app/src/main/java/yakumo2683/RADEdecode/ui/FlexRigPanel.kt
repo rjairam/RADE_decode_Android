@@ -23,7 +23,6 @@ internal fun FlexRigPanel(flex: FlexSetup, connected: Boolean, connecting: Boole
                 onClick = {
                     flex.wan = i == 1
                     flex.message = ""
-                    flex.enableTx = false
                 }, label = { Text(label) })
         }
     }
@@ -40,7 +39,6 @@ internal fun FlexRigPanel(flex: FlexSetup, connected: Boolean, connecting: Boole
                 FilterChip(flex.host == radio.host, onClick = {
                     flex.host = radio.host
                     flex.port = radio.port.toString()
-                    flex.enableTx = false
                 }, enabled = editable, label = { Text("${radio.nickname.ifBlank { radio.model }} · ${radio.host}") })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -65,8 +63,8 @@ internal fun FlexRigPanel(flex: FlexSetup, connected: Boolean, connecting: Boole
             }
             Hint(if (flex.slice.isEmpty()) "Leave Slice ID blank for a standalone station. Use a free DAX channel."
                 else "Attach to the radio’s numeric slice ID. Match its DAX channel and confirm the digital mode and TX selection in SmartSDR.")
-            Toggle("Allow transmit for this connection", flex.enableTx, editable) { flex.enableTx = it }
-            if (flex.enableTx) Hint("Check frequency, antenna, drive and radio TX timeout before using PTT. Maximum over is 3 minutes.", true)
+            Toggle("Allow transmit", flex.enableTx, editable) { flex.enableTx = it }
+            if (flex.enableTx) Hint("Connecting can take DAX TX from another client. Check frequency, antenna, RF power and radio timeout before PTT. Maximum over is 3 minutes.", true)
         }
         if (running) Hint("Stop the receiver before connecting to a FlexRadio.", true)
     }

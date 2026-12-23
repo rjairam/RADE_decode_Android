@@ -772,7 +772,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         // Sending now skips the key-on branch below and falsely looks like TX.
         val flexRadio = flexSession
         if ((flexRadio != null && (!flexRadio.txReady || audioService?.networkRig !== flexRadio)) ||
-            frequencySetJob?.isActive == true || _rigConnecting.value ||
+            frequencySetJob?.isActive == true || flexPowerJob?.isActive == true || _rigConnecting.value ||
             icomLinkLostHandling || icomAutoReconnectJob?.isActive == true ||
             (icomNetwork.isConnected && !rigController.isConnected)) {
             Log.w("TransceiverVM", "TX refused: radio connection/PTT is not ready")
@@ -1560,6 +1560,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
                     ++txRequestId
                     rxRecovery.invalidate()
                     frequencySetJob?.cancel()
+                    flexPowerJob?.cancel()
                     pttKeyJob?.cancelAndJoin()
                     pttKeyJob = null
                     txStopJob?.join()
@@ -1577,7 +1578,6 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
                     flexKeyOwner = null
                     pttKeyedByApp = false
                     pttReleasePending.value = false
-                    flex.enableTx = false
                     flex.actualSlice = null
                     flex.manualMode = null
                     flex.streaming = false
@@ -2144,6 +2144,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private var frequencySetJob: Job? = null
+    private var flexPowerJob: Job? = null
     private val changingDial = MutableStateFlow(false)
 
     // A mode change uses the same PTT exclusion and cancellation path as tuning.
@@ -2185,7 +2186,19 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun canChangeModeNow(): Boolean {
         val status = liveTuning()
-        return !changingDial.value && !status.connecting && !status.transmitting
+        return !changingDial.value && flexPowerJob?.isActive != true && !status.connecting && !status.transmitting
+    }
+
+    internal fun setFlexPower(level: Int) {
+        val session = flexSession ?: return
+        val ui = _uiState.value
+        val rig = flexRig.value
+        if (!session.isConnected || _rigConnecting.value || changingDial.value || flexPowerJob?.isActive == true ||
+            ui.flexRxOnly || ui.txSwitching || pttReleasePending.value || rig.flexPower?.adjustable != true) return
+        if (ui.isTx) {
+            if (flexKeyOwner !== session || !rig.ptt || !pttKeyedByApp) return
+        } else if (!canChangeModeNow()) return
+        flexPowerJob = viewModelScope.launch { session.setPower(level) }
     }
 
     /** A null choice restores automatic sideband selection immediately. */
@@ -2208,7 +2221,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
     private fun setDial(hz: Long, allowManual: Boolean) {
         if (hz !in 10_000L..1_300_000_000L) return
         flexSession?.let { session ->
-            if (session.isConnected && !pttKeyedByApp) {
+            if (session.isConnected && !pttKeyedByApp && flexPowerJob?.isActive != true) {
                 val mode = flex.manualMode ?: DigitalMode.automatic(hz, _uiState.value.radeV2Mode)
                 changeDial {
                     if (session.tune(hz, mode) && flexSession === session) {

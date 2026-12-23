@@ -3,6 +3,15 @@ package yakumo2683.RADEdecode.network.flex
 
 import kotlin.math.roundToLong
 
+/** SmartSDR RF drive, in percent of full scale. Separate from measured watts. */
+data class FlexPower(
+    val level: Int?,
+    val limit: Int?,
+    val adjustable: Boolean,
+    val pending: Int? = null,
+    val error: String = ""
+)
+
 internal data class FlexSlice(
     val owner: Int? = null,
     val hz: Long = 0,
@@ -40,7 +49,12 @@ internal data class FlexStatus(
     val interlock: String = "",
     val txOwner: Int? = null,
     val txAllowed: Boolean? = null,
-    val daxSource: Boolean? = null
+    val daxSource: Boolean? = null,
+    val rfPower: Int? = null,
+    val powerLimit: Int? = null,
+    val powerAllowed: Boolean = false,
+    val tune: Boolean = false,
+    val powerRevision: Long = 0L
 ) {
     fun update(message: String): FlexStatus {
         val kind = message.substringBefore(' ')
@@ -79,7 +93,20 @@ internal data class FlexStatus(
                 txOwner = values["tx_client_handle"]?.flexId() ?: txOwner,
                 txAllowed = values["tx_allowed"]?.let { it == "1" } ?: txAllowed
             )
-            "transmit" -> copy(daxSource = values["dax"]?.let { it == "1" } ?: daxSource)
+            "transmit" -> {
+                // "transmit band N" describes saved levels for potentially inactive bands.
+                if (id == "band") return this
+                fun percent(key: String, old: Int?) = if (key !in values) old
+                    else values[key]?.toIntOrNull()?.takeIf { it in 0..100 }
+                copy(
+                    daxSource = values["dax"]?.let { it == "1" } ?: daxSource,
+                    rfPower = percent("rfpower", rfPower),
+                    powerLimit = percent("max_power_level", powerLimit),
+                    powerAllowed = values["tx_rf_power_changes_allowed"]?.let { it == "1" } ?: powerAllowed,
+                    tune = values["tune"]?.let { it != "0" } ?: tune,
+                    powerRevision = if ("rfpower" in values) powerRevision + 1 else powerRevision
+                )
+            }
             else -> this
         }
     }

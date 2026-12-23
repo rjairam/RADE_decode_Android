@@ -27,6 +27,12 @@
     <string name="label_mic_input">マイク入力</string>
     <!-- Added 2026-12-22 for FlexRadio transmit metering. -->
     <string name="label_forward_power">進行波電力</string>
+    <!-- FlexRadio power control added 2026-12-22. -->
+    <string name="flex_rf_power">RF 出力</string>
+    <string name="flex_rf_max">最大 %1$d%%</string>
+    <string name="flex_rf_less">RF 出力を 1 パーセント下げる</string>
+    <string name="flex_rf_more">RF 出力を 1 パーセント上げる</string>
+    <string name="flex_rf_locked">出力を変更できません。無線機の送信設定を確認してください。</string>
     <string name="btn_back_to_rx">受信に戻る</string>
     <string name="btn_tx">送信</string>
     <string name="btn_analog_monitor">アナログ受信</string>
@@ -303,4 +309,6 @@
     <string name="tx_start_failed">送信を開始できませんでした。無線機との接続と音声デバイスを確認してください。</string>
     <string name="tx_input_failed">マイク音声が途切れたため送信を停止しました。マイクの接続を確認して再試行してください。</string>
     <string name="rx_restart_failed">受信を再開できませんでした。音声デバイスを確認してから「開始」を押してください。</string>
+    <string name="flex_rf_hint_rx">送信前に無線機タブで RF 出力設定を確認してください。</string>
+    <string name="flex_rf_hint_tx">スライダーを離すと RF 出力が設定されます。メーターは出力をワットで表示します。</string>
 </resources>

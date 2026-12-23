@@ -19,7 +19,14 @@ internal class FlexSetup(private val app: Application, private val scope: Corout
     var port by mutableStateOf(prefs.getInt("port", 4992).toString())
     var channel by mutableStateOf(prefs.getInt("channel", 1).toString())
     var slice by mutableStateOf("")
-    var enableTx by mutableStateOf(false)
+    private var lanTx by mutableStateOf(prefs.getBoolean("allow_tx_lan", true))
+    private var smartLinkTx by mutableStateOf(prefs.getBoolean("allow_tx_smartlink", true))
+    var enableTx: Boolean
+        get() = if (wan) smartLinkTx else lanTx
+        set(value) {
+            if (wan) smartLinkTx = value else lanTx = value
+            prefs.edit().putBoolean(if (wan) "allow_tx_smartlink" else "allow_tx_lan", value).apply()
+        }
     var lanRadios by mutableStateOf(listOf<FlexRadio>())
     var remoteRadios by mutableStateOf(listOf<SmartLinkRadio>())
     var serial by mutableStateOf("")
@@ -81,7 +88,6 @@ internal class FlexSetup(private val app: Application, private val scope: Corout
         serial = radioSerial
         proposedPin = ""
         pin = if (serial.isBlank()) "" else prefs.getString("pin.$serial", "").orEmpty()
-        enableTx = false
     }
 
     private fun showRadios(radios: List<SmartLinkRadio>) {

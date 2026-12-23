@@ -27,6 +27,12 @@
     <string name="label_mic_input">麦克风输入</string>
     <!-- Added 2026-12-22 for FlexRadio transmit metering. -->
     <string name="label_forward_power">正向功率</string>
+    <!-- FlexRadio power control added 2026-12-22. -->
+    <string name="flex_rf_power">射频功率</string>
+    <string name="flex_rf_max">最大 %1$d%%</string>
+    <string name="flex_rf_less">射频功率降低一个百分点</string>
+    <string name="flex_rf_more">射频功率提高一个百分点</string>
+    <string name="flex_rf_locked">无法调整功率。请检查电台的发射设置。</string>
     <string name="btn_back_to_rx">返回接收</string>
     <string name="btn_tx">发射</string>
     <string name="btn_analog_monitor">模拟监听</string>
@@ -302,4 +308,6 @@
     <string name="tx_start_failed">无法启动发射。请检查电台连接与音频设备。</string>
     <string name="tx_input_failed">麦克风音频中断，已停止发射。请检查麦克风连接后重试。</string>
     <string name="rx_restart_failed">无法恢复接收。请检查音频设备后，再按“开始”。</string>
+    <string name="flex_rf_hint_rx">发射前，请在电台选项卡中检查射频功率设置。</string>
+    <string name="flex_rf_hint_tx">松开滑块以设置射频功率。功率表以瓦为单位显示输出功率。</string>
 </resources>

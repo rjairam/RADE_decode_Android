@@ -8,7 +8,7 @@ This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX
 2. Stop any active receiver. Choose **Rig → FlexRadio → Local network**. Tap **Discover radios** on the radio’s own LAN, or enter its address manually. Discovery listens for UDP broadcasts on 4992. SmartSDR control normally uses TCP 4992. Use the local option only on a trusted LAN or VPN.
 3. Pick a DAX RX channel from 1 to 8. Leave **Slice ID** blank for an independent station. The app requests a GUI slot, uses a slice restored to its own station or creates one, and tunes it to the last saved dial frequency (14.236 MHz by default). You can set that frequency before connecting. Use an unused DAX channel.
 4. To follow an existing SmartSDR station instead, enter its **numeric slice ID** (0–7) and match its existing DAX RX channel. The numeric ID may differ from the displayed letter. This mode binds to that station. Tuning from RADE changes that slice for both clients.
-5. Leave **Allow transmit** off and tap **Connect**. Wait for **DAX audio received**. On the Receiver tab, tap **Start**. The analog monitor plays the raw slice audio. The normal receiver decodes RADE. FreeDV Reporter follows the slice frequency when enabled.
+5. For a receive-only first test, switch **Allow transmit** off before tapping **Connect**. Wait for **DAX audio received**. On the Receiver tab, tap **Start**. The analog monitor plays the raw slice audio. The normal receiver decodes RADE. FreeDV Reporter follows the slice frequency when enabled.
 6. On the Rig tab, enter a frequency in kHz and tap **Set**. For 14.236 MHz, enter `14236`. The app asks the radio for a fresh slice report after tuning, then saves the confirmed frequency. Confirm the filter on the radio.
 7. You can also tap any station with a valid frequency in **Stations**. This uses the same tuning and sideband controls as **Set**. The dial above the list and check marks on matching rows follow the radio’s reported frequency. Attaching to an existing slice means a tap will also retune that slice in SmartSDR.
 
@@ -28,9 +28,19 @@ The app discovers the radio’s own transmitter meters by name using the [SmartS
 
 Preview 5 verification covered meter discovery and UDP headers on a physical radio without transmitting. Automated tests used synthetic RF values for the conversion, display and PTT checks. Live output readings still need comparison against the radio during an actual transmission.
 
+## RF power
+
+With **Allow transmit** on, connect and look below **Rig → Mode** for **RF POWER**. The same control appears under the meters during transmission. Drag to preview a level, then release to send one change. Tap **−** or **+** for a single percentage point. The slider follows the radio’s current [RF power setting](https://github.com/flexradio/smartsdr-api-docs/wiki/TCPIP-transmit#set) and maximum. **FWD POWER** shows measured output in watts. The RF slider leaves tune power and microphone gain alone.
+
+Connecting and tuning never send a power setting. The radio may recall a different level with a band change. Check the indicated value before PTT. The control requires a valid DAX transmit path and permission from the radio to adjust power. It locks during tuning, while the radio is busy with another transmission, and while a change is pending. During an over, only a transmission started and confirmed by this app permits adjustments. If the radio accepts a change but the new level cannot be verified, new PTT requests are blocked until a successful adjustment or a reconnect.
+
+Preview 6 verification used read-only status reports on a physical radio. Power changes and PTT were tested against a simulated radio.
+
 ## Transmit checks
 
-Transmit is off by default and the choice resets on disconnect. In receive-only mode RADE never requests a TX stream. To test both directions, disconnect and explicitly allow transmission before reconnecting. On an attached station, select the correct TX slice and enable DAX TX in SmartSDR first. Another DAX client may lose its TX selection when this app claims a stream. Verify your station configuration before switching clients.
+Starting in Preview 6, **Allow transmit** defaults to on for both Local network and SmartLink, including after upgrading an older preview. RADE remembers your choice separately for each connection type across disconnects and restarts. To change it, disconnect, set the switch and reconnect. Receive-only mode never requests a TX stream.
+
+With transmission enabled, connecting can select the TX slice and claim DAX TX from another client. Connecting alone does not key the radio. On an attached station, select the correct TX slice and enable DAX TX in SmartSDR first. Verify your station configuration before switching clients.
 
 Start with a dummy load and low drive. Confirm the permitted frequency, antenna path, digital passband, radio TX timeout and local ability to unkey. Check that the correct slice transmits, audio reaches the radio, the callsign frame completes, and releasing PTT returns it to receive. Try a normal release and a disconnect. Stop testing if any state disagrees. Never rely solely on a network command to unkey a transmitter after a link failure.
 

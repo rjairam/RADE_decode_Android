@@ -50,6 +50,9 @@ internal class FlexControl(
     @Volatile private var legacyTx = false
     @Volatile private var keyed = false
     @Volatile private var confirmed = false
+    @Volatile private var pendingPower: Int? = null
+    @Volatile private var powerError = ""
+    @Volatile private var powerUnconfirmed = false
 
     suspend fun start(
         udpPort: Int,
@@ -279,11 +282,74 @@ internal class FlexControl(
 
     val txReady: Boolean get() =
         !stopping.get() && state.value.connected && state.value.frequencyError.isEmpty() &&
-            state.value.modeError.isEmpty() && !keyed && observed.value.canKey()
+            state.value.modeError.isEmpty() && pendingPower == null && !powerUnconfirmed &&
+            !keyed && observed.value.canKey()
+
+    private fun FlexStatus.canAdjustPower(): Boolean =
+        !stopping.get() && powerAllowed && !tune && rfPower != null && (powerLimit ?: 0) > 0 &&
+            txPathValid() && (if (keyed) confirmed && ownTx() else interlock == "READY")
 
     private fun publish(status: FlexStatus) {
         val target = status.slices[slice] ?: return
-        current.update { it.copy(freqHz = target.hz, mode = target.mode, ptt = keyed && status.ownTx()) }
+        val power = FlexPower(status.rfPower, status.powerLimit, status.canAdjustPower(), pendingPower, powerError)
+        current.update { it.copy(freqHz = target.hz, mode = target.mode, ptt = keyed && status.ownTx(), flexPower = power) }
+    }
+
+    /**
+     * Only an explicit operator action writes RF drive. Never hold the PTT mutex
+     * waiting for a power reply: key-up must go through even on a slow link.
+     * https://github.com/flexradio/smartsdr-api-docs/wiki/TCPIP-transmit
+     */
+    suspend fun setPower(level: Int): Boolean = withContext(Dispatchers.IO) {
+        val ticket = pttEpoch.get()
+        val before = operation.withLock {
+            val status = observed.value
+            if (!state.value.connected || !status.canAdjustPower() || pendingPower != null ||
+                level !in 0..(status.powerLimit ?: -1)) return@withContext false
+            if (status.rfPower == level && !powerUnconfirmed) return@withContext true
+            pendingPower = level
+            powerError = ""
+            publish(status)
+            status
+        }
+        var sentAtRevision: Long? = null
+        var accepted = false
+        try {
+            wire.command("transmit set rfpower=$level") {
+                val live = observed.value
+                val safe = ticket == pttEpoch.get() && live.canAdjustPower() &&
+                    live.slices[slice]?.hz == before.slices[slice]?.hz &&
+                    live.rfPower == before.rfPower && level <= (live.powerLimit ?: -1)
+                if (safe) sentAtRevision = live.powerRevision
+                safe
+            }
+            accepted = true
+            // Some radios acknowledge with R|0 only. Require fresh global status,
+            // including an unchanged reported level when the radio clamps a request.
+            val revision = checkNotNull(sentAtRevision)
+            if (observed.value.powerRevision == revision) wire.command("sub tx all")
+            val actual = waitFor("Missing RF power readback") {
+                it.powerRevision > revision && it.rfPower != null
+            }.rfPower
+            powerUnconfirmed = false
+            if (actual != level) powerError = "Radio reported $actual% instead of $level%."
+            actual == level
+        } catch (e: IOException) {
+            val rejected = !accepted && e is RadioRefusal
+            if (sentAtRevision != null && !rejected) powerUnconfirmed = true
+            powerError = when {
+                powerUnconfirmed -> "RF power unconfirmed. Set power again or reconnect before TX."
+                rejected -> "Radio rejected the RF power change. Check the radio limits."
+                else -> "Radio status changed. Check the settings and try again."
+            }
+            false
+        } catch (e: CancellationException) {
+            if (sentAtRevision != null) powerUnconfirmed = true
+            throw e
+        } finally {
+            pendingPower = null
+            publish(observed.value)
+        }
     }
 
     private fun onStatus(message: String) {
@@ -319,7 +385,7 @@ internal class FlexControl(
     /** Manual sideband changes must never retune the dial or change DAX routing. */
     suspend fun setMode(mode: DigitalMode): Boolean = withContext(Dispatchers.IO) {
         operation.withLock {
-            if (!state.value.connected || keyed || stopping.get()) return@withLock false
+            if (!state.value.connected || keyed || stopping.get() || pendingPower != null) return@withLock false
             try {
                 if (!mayChangeSlice()) throw IOException("Radio is busy. Try switching mode again in receive.")
                 applyMode(mode)
@@ -337,10 +403,12 @@ internal class FlexControl(
         hz: Long, mode: DigitalMode = DigitalMode.automatic(hz, radeV2)
     ): Boolean = withContext(Dispatchers.IO) {
         operation.withLock {
-            if (hz <= 0 || !state.value.connected || keyed || stopping.get()) return@withLock false
+            if (hz <= 0 || !state.value.connected || keyed || stopping.get() || pendingPower != null) return@withLock false
             try {
                 tuneFrequency(hz)
                 applyMode(mode, expectedHz = hz)
+                // The active band's saved drive can change independently of tuning.
+                if (txStream != null) optional("sub tx all")
                 current.update { it.copy(frequencyError = "", modeError = "") }
                 true
             } catch (e: IOException) {
@@ -364,6 +432,7 @@ internal class FlexControl(
                         }
                         waitFor("No matching FlexRadio TX confirmation", 1500) { it.ownTx() && it.txPathValid() }
                         confirmed = !stopping.get() && pttEpoch.get() == ticket && observed.value.ownTx()
+                        publish(observed.value)
                         confirmed
                     } catch (_: IOException) {
                         false
@@ -394,6 +463,7 @@ internal class FlexControl(
                 it.interlock in setOf("READY", "RECEIVE", "NOT_READY", "TIMEOUT", "TX_FAULT")
             }
             keyed = false
+            publish(observed.value)
             true
         } catch (_: IOException) {
             fail("Check the radio immediately. PTT release was not confirmed.")

@@ -180,7 +180,6 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
                         onClick = {
                             if (!anyRigConnected && !connecting && !flex.busy) {
                                 connMode = idx
-                                flex.enableTx = false
                                 if (idx == 5) rigPrefs.edit().putInt("conn_mode", idx).apply()
                             }
                         },
@@ -1273,7 +1272,15 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
 
         // ── S-Meter ──
         // Flex subscribes to TX output and SWR, not the receive S-meter.
-        if (connMode == 5) return@Column
+        if (connMode == 5) {
+            if (rigState.connected && flex.enableTx) rigState.flexPower?.let { power ->
+                key(rigState.freqHz) {
+                    FlexPowerSlider(power, !connecting && !state.txSwitching &&
+                        (modeControlsEnabled || (state.isTx && rigState.ptt)), viewModel::setFlexPower)
+                }
+            }
+            return@Column
+        }
         SectionLabel(stringResource(R.string.header_s_meter))
 
         Surface(

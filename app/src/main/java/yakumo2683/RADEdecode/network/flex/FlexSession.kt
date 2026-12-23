@@ -115,6 +115,9 @@ internal class FlexSession(
     suspend fun setMode(mode: DigitalMode): Boolean =
         keyedAt == null && control?.setMode(mode) == true
 
+    suspend fun setPower(level: Int): Boolean =
+        canTransmit && isConnected && control?.setPower(level) == true
+
     suspend fun setPtt(on: Boolean): Boolean {
         val client = control ?: return false
         if (on && !txReady) return false
