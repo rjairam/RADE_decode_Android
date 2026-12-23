@@ -40,7 +40,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import yakumo2683.RADEdecode.R
-import yakumo2683.RADEdecode.network.flex.FlexPower
+import yakumo2683.RADEdecode.network.DigitalMode
+import yakumo2683.RADEdecode.network.RigController.RigState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,7 @@ import yakumo2683.RADEdecode.ui.theme.*
 @Composable
 fun TransceiverScreen(viewModel: TransceiverViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
-    val rig by viewModel.rigState.collectAsState()
+    val rig by viewModel.flexRigState.collectAsState()
     val modeControlsEnabled by viewModel.modeControlsEnabled.collectAsState()
     val context = LocalContext.current
 
@@ -69,9 +70,11 @@ fun TransceiverScreen(viewModel: TransceiverViewModel = viewModel()) {
 
     TransceiverContent(
         state = state,
-        power = rig.flexPower?.takeIf { rig.connected },
-        powerEnabled = if (state.isTx) rig.ptt else modeControlsEnabled,
-        dialHz = rig.freqHz,
+        flexRig = rig.takeIf { it.connected },
+        controlsEnabled = modeControlsEnabled,
+        manualMode = viewModel.flex.manualMode,
+        onTune = viewModel::tuneFlexReceiver,
+        onMode = viewModel::setFlexMode,
         onPowerChange = viewModel::setFlexPower,
         onToggleAnalogMonitor = viewModel::toggleAnalogMonitor,
         onToggleTx = { if (state.isTx) viewModel.switchToRx() else viewModel.switchToTx() },
@@ -99,14 +102,17 @@ internal fun TransceiverContent(
     onHoldRelease: () -> Unit,
     onStartStop: () -> Unit,
     modifier: Modifier = Modifier,
-    power: FlexPower? = null,
-    powerEnabled: Boolean = true,
-    dialHz: Long = 0L,
+    flexRig: RigState? = null,
+    controlsEnabled: Boolean = true,
+    manualMode: DigitalMode? = null,
+    onTune: (Long) -> Unit = {},
+    onMode: (DigitalMode?) -> Unit = {},
     onPowerChange: (Int) -> Unit = {}
 ) {
     // Engine is doing something — including the TX→RX hand-over (EOO drain +
     // RF tail + PTT release), during which neither flag is set for ~0.3–0.5 s.
     val isActive = state.isRunning || state.isTx || state.txSwitching
+    val power = flexRig?.flexPower
 
     Column(
         modifier = modifier
@@ -135,6 +141,24 @@ internal fun TransceiverContent(
             // RF metering comes from the radio, independently of the mic level.
             if (state.isTx) {
                 state.txMeters?.let { TxMeterPanel(it) }
+            } else if (flexRig != null) {
+                Surface(color = SurfaceCard, shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        FlexReceiveDial(flexRig, manualMode, controlsEnabled && !state.txSwitching, onTune, onMode)
+                        HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            SignalValue(stringResource(R.string.label_snr), "${state.snrDb} " + stringResource(R.string.unit_db))
+                            SignalValue(stringResource(R.string.label_freq), String.format("%.1f ", state.freqOffsetHz) +
+                                stringResource(R.string.unit_hz))
+                        }
+                    }
+                }
+                for (error in listOf(flexRig.frequencyError, flexRig.modeError).filter { it.isNotBlank() }.distinct()) {
+                    Text(error, color = Red400, fontSize = 12.sp)
+                }
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -148,7 +172,8 @@ internal fun TransceiverContent(
             // Keep drive accessible before Start and above the RX spectrum. A drag
             // must not carry over to a different frequency or across a PTT change.
             if (power != null && !state.flexRxOnly) {
-                key(dialHz, state.isTx) {
+                val powerEnabled = if (state.isTx) flexRig.ptt else controlsEnabled
+                key(flexRig.freqHz, state.isTx) {
                     FlexPowerSlider(power, powerEnabled && !state.txSwitching, onPowerChange)
                 }
             }
@@ -405,6 +430,14 @@ private fun TxHeader() {
 }
 
 /* ── Info Card ────────────────────────────────────────────────── */
+
+@Composable
+private fun SignalValue(label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = OnSurfaceDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(value, fontFamily = FontFamily.Monospace, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
 
 @Composable
 private fun InfoCard(label: String, value: String, unit: String, modifier: Modifier = Modifier) {

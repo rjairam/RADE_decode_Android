@@ -1,6 +1,14 @@
+// Modified 2026-12-22 to share the precise MHz readout between Receiver and Stations.
 package yakumo2683.RADEdecode.ui
 
 import java.math.BigDecimal
+
+/** Show at least kHz resolution and keep every significant Hz. */
+internal fun dialLabel(hz: Long): String {
+    val value = if (hz % 1000L == 0L) "%.3f".format(hz / 1_000_000.0)
+        else "%.6f".format(hz / 1_000_000.0).trimEnd('0')
+    return "$value MHz"
+}
 
 /** Editable kHz text is distinct from the rig's polled dial frequency. */
 internal data class FrequencyEntry(

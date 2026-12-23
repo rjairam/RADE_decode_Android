@@ -20,6 +20,7 @@
     <string name="transmitting">發射中</string>
     <string name="label_snr">訊噪比</string>
     <string name="label_freq">頻偏</string>
+    <string name="rx_dial_invalid">請輸入 10 到 1300000 kHz 的頻率，最多保留三位小數。</string>
     <string name="unit_db">dB</string>
     <string name="unit_hz">Hz</string>
     <string name="label_input">輸入</string>

@@ -250,12 +250,6 @@ internal fun StationsScreen(
     }
 }
 
-private fun dialLabel(hz: Long): String {
-    val value = if (hz % 1000L == 0L) "%.3f".format(hz / 1_000_000.0)
-        else "%.6f".format(hz / 1_000_000.0).trimEnd('0')
-    return "$value MHz"
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun StationRows(

@@ -90,6 +90,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
     private var flexJob: Job? = null
     private var flexKeyOwner: FlexSession? = null
     private val flexRig = MutableStateFlow(RigController.RigState())
+    internal val flexRigState = flexRig.asStateFlow()
     val rigState = combine(rigController.state, flexRig) { cat, radio ->
         if (radio.connected) radio else cat
     }.stateIn(viewModelScope, SharingStarted.Eagerly, rigController.state.value)
@@ -2214,6 +2215,10 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
 
     internal fun tuneStation(hz: Long) {
         if (liveTuning().canTune(hz)) setDial(hz, allowManual = false)
+    }
+
+    internal fun tuneFlexReceiver(hz: Long) {
+        if (flexSession?.isConnected == true && canChangeModeNow()) setDial(hz, allowManual = false)
     }
 
     fun rigSetFreq(hz: Long) = setDial(hz, allowManual = true)

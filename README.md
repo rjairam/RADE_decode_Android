@@ -182,12 +182,16 @@ mode where available. With no rig connected, **SET**
 keeps the value as your manual frequency, and that is what FreeDV Reporter shows
 for your station.
 
-On FlexRadio, use **Rig → Mode → DIGL** or **DIGU** to switch sidebands without
-moving the dial. The setting applies to subsequent frequency changes and station
-taps. Select **Auto** to restore the waveform default. Changing the RADE version
-or disconnecting also resets the manual choice.
+On a connected FlexRadio, tap the **Receiver** frequency to tune. Enter kHz,
+check the MHz preview and tap **SET**. For 14.236 MHz, enter `14236`.
+**OFFSET** is the decoder’s frequency offset in Hz.
 
-With **Allow transmit** on, adjust **RF POWER** below **SNR** and **FREQ** on the
+Tap the mode on **Receiver** or use **Rig → Mode** to choose **DIGL** or
+**DIGU** without moving the dial. The setting applies to subsequent frequency
+changes and station taps. Select **Auto** to restore the waveform default.
+Changing the RADE version or disconnecting also resets the manual choice.
+
+With **Allow transmit** on, adjust **RF POWER** below **SNR** and **OFFSET** on the
 receive screen, even before starting the receiver. The same control appears below
 the Rig mode selector and the transmit meters. Release the slider to send one
 change or tap **−** and **+** for one percentage point at a time. The radio

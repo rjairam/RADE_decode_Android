@@ -12,9 +12,15 @@ This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX
 6. On the Rig tab, enter a frequency in kHz and tap **Set**. For 14.236 MHz, enter `14236`. The app asks the radio for a fresh slice report after tuning, then saves the confirmed frequency. Confirm the filter on the radio.
 7. You can also tap any station with a valid frequency in **Stations**. This uses the same tuning and sideband controls as **Set**. The dial above the list and check marks on matching rows follow the radio’s reported frequency. Attaching to an existing slice means a tap will also retune that slice in SmartSDR.
 
+## Receiver controls
+
+In Preview 8, **Receiver** shows the connected FlexRadio slice’s actual frequency in MHz and its current mode. Tap the frequency, enter kHz and check the MHz preview before tapping **SET**. For example, `14236.125` tunes to 14.236125 MHz. You can enter up to three decimal places in kHz. **Cancel** discards the edit. **OFFSET** shows the decoder’s frequency offset in Hz.
+
+Tap the current mode to choose **DIGL**, **DIGU** or **Auto**. The menu check mark shows the tuning preference. The main display follows the radio’s confirmed mode and frequency, including changes from another client. Both controls work before **Start** and while listening, including with **Allow transmit** off. When attached to another station, these changes affect its shared slice.
+
 ## Sideband selection
 
-In Preview 4, tap **DIGL** or **DIGU** under **Rig → Mode** to change the digital sideband at the current frequency. The highlighted button shows the radio’s reported mode. Manual selection applies to both **Set** and **Stations** until you tap **Auto**, change RADE versions or disconnect.
+The same sideband choices are available under **Rig → Mode**. The highlighted button shows the radio’s reported mode. Manual selection applies to **Receiver**, **Rig** and **Stations** until you tap **Auto**, change RADE versions or disconnect.
 
 **Auto** selects DIGU on every band for RADE V2. With RADE V1 it selects DIGL below 10 MHz and DIGU at or above 10 MHz. On a standalone station, changing the RADE version applies the new default immediately. An attached station keeps the other client’s mode until you explicitly select a mode or tune. Those actions affect both clients. Mode controls pause during transmit and tuning.
 
@@ -30,7 +36,7 @@ Preview 5 verification covered meter discovery and UDP headers on a physical rad
 
 ## RF power
 
-With **Allow transmit** on, connect and look for **RF POWER** below **SNR** and **FREQ** on the receive screen. Starting in Preview 7, you can set power here before tapping **Start** or while listening, including in power-save mode. The same control appears below **Rig → Mode** and under the transmit meters.
+With **Allow transmit** on, connect and look for **RF POWER** below **SNR** and **OFFSET** on the receive screen. You can set power here before tapping **Start** or while listening, including in power-save mode. The same control appears below **Rig → Mode** and under the transmit meters.
 
 Drag to preview a level, then release to send one change. Tap **−** or **+** for a single percentage point. The slider follows the radio’s current [RF power setting](https://github.com/flexradio/smartsdr-api-docs/wiki/TCPIP-transmit#set) and maximum. **FWD POWER** shows measured output in watts. The RF slider leaves tune power and microphone gain alone.
 

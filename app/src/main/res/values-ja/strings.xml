@@ -20,6 +20,7 @@
     <string name="transmitting">送信中</string>
     <string name="label_snr">SNR</string>
     <string name="label_freq">周波数偏差</string>
+    <string name="rx_dial_invalid">10～1300000 kHz の範囲で小数点以下 3 桁まで入力してください。</string>
     <string name="unit_db">dB</string>
     <string name="unit_hz">Hz</string>
     <string name="label_input">入力</string>

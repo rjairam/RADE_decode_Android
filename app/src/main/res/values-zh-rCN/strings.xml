@@ -20,6 +20,7 @@
     <string name="transmitting">发射中</string>
     <string name="label_snr">信噪比</string>
     <string name="label_freq">频偏</string>
+    <string name="rx_dial_invalid">请输入 10 到 1300000 kHz 的频率，最多保留三位小数。</string>
     <string name="unit_db">dB</string>
     <string name="unit_hz">Hz</string>
     <string name="label_input">输入</string>

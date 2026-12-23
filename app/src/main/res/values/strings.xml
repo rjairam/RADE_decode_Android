@@ -20,7 +20,8 @@
     <string name="callsign_decoded_at_end">Callsign is decoded at the end of a transmission.</string>
     <string name="transmitting">TRANSMITTING</string>
     <string name="label_snr">SNR</string>
-    <string name="label_freq">FREQ</string>
+    <string name="label_freq">OFFSET</string>
+    <string name="rx_dial_invalid">Enter 10 to 1300000 kHz with up to three decimal places.</string>
     <string name="unit_db">dB</string>
     <string name="unit_hz">Hz</string>
     <string name="label_input">INPUT</string>

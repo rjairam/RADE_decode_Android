@@ -15,11 +15,15 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import yakumo2683.RADEdecode.network.RigController.RigState
 import yakumo2683.RADEdecode.network.flex.FlexPower
 import yakumo2683.RADEdecode.network.flex.TxMeters
 
 class TransceiverLayoutTest {
     @get:Rule val compose = createComposeRule()
+
+    private fun radio(power: FlexPower, ptt: Boolean = false) =
+        RigState(connected = true, freqHz = 14_236_000, mode = "DIGU", flexPower = power, ptt = ptt)
 
     @Test fun decodedCallsignAndWarningsDoNotMoveControlsOffSmallScreen() {
         val state = mutableStateOf(TransceiverViewModel.UiState(isRunning = true))
@@ -57,12 +61,13 @@ class TransceiverLayoutTest {
         compose.setContent {
             MaterialTheme {
                 TransceiverContent(state.value, {}, { pttEvents++ }, { pttEvents++ }, { pttEvents++ }, {},
-                    power = power.value, onPowerChange = { requests.add(it) })
+                    flexRig = power.value?.let { radio(it) }, onPowerChange = { requests.add(it) })
             }
         }
         val slider = compose.onNodeWithTag("flex_power_slider")
         val ptt = compose.onNodeWithTag("tx_control")
         slider.assertDoesNotExist()
+        compose.onNodeWithTag("rx_dial").assertDoesNotExist()
         compose.runOnIdle { power.value = FlexPower(35, 70, adjustable = true) }
         slider.assertIsDisplayed().assertIsEnabled()
         ptt.assertDoesNotExist()
@@ -78,6 +83,8 @@ class TransceiverLayoutTest {
         compose.runOnIdle { state.value = state.value.copy(flexRxOnly = true) }
         slider.assertDoesNotExist()
         ptt.assertDoesNotExist()
+        compose.onNodeWithTag("rx_dial").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("rx_mode").assertIsDisplayed().assertIsEnabled()
     }
 
     @Test fun txShowsMeasuredPowerAndSwrAndClearsStaleValues() {
@@ -86,11 +93,12 @@ class TransceiverLayoutTest {
             MaterialTheme {
                 Box(Modifier.requiredSize(320.dp, 360.dp)) {
                     TransceiverContent(state.value, {}, {}, {}, {}, {},
-                        power = FlexPower(35, 70, adjustable = true))
+                        flexRig = radio(FlexPower(35, 70, adjustable = true), state.value.isTx))
                 }
             }
         }
         compose.onNodeWithTag("tx_power").assertIsDisplayed().assertTextContains("%.1f W".format(87.5f))
+        compose.onNodeWithTag("rx_dial").assertDoesNotExist()
         compose.onNodeWithTag("tx_swr").assertIsDisplayed().assertTextContains("%.2f:1".format(1.25f))
         val before = compose.onNodeWithTag("tx_control").fetchSemanticsNode().boundsInRoot
         compose.runOnIdle { state.value = state.value.copy(txMeters = TxMeters(500f, 3.5f)) }
@@ -107,9 +115,11 @@ class TransceiverLayoutTest {
         compose.onNodeWithTag("start_stop_control").assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(isTx = false, txSwitching = true) }
         slider.assertIsNotEnabled()
+        compose.onNodeWithTag("rx_mode").assertIsNotEnabled()
         compose.runOnIdle { state.value = state.value.copy(isRunning = true, txSwitching = false) }
         compose.onNodeWithTag("tx_power").assertDoesNotExist()
         compose.onNodeWithTag("tx_swr").assertDoesNotExist()
+        compose.onNodeWithTag("rx_dial").performScrollTo().assertIsEnabled()
         slider.performScrollTo().assertIsDisplayed().assertIsEnabled()
     }
 
@@ -123,7 +133,7 @@ class TransceiverLayoutTest {
                 Box(Modifier.requiredSize(320.dp, 360.dp)) {
                     TransceiverContent(state.value, {}, {},
                         { state.value = state.value.copy(isTx = true, txMeters = TxMeters()) }, { releases++ }, {},
-                        power = power.value)
+                        flexRig = radio(power.value, state.value.isTx))
                 }
             }
         }
