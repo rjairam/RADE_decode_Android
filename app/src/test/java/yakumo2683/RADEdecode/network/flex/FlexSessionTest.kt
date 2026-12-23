@@ -100,6 +100,27 @@ class FlexSessionTest {
         session.sendAudioFrame(ShortArray(session.txFrameSamples))
         expectSilence(udp)
         assertTrue(radio.commands.none { it.contains("dax_tx") || it.startsWith("transmit set") })
+        assertTrue(radio.commands.none { it.contains("meter") })
+    }
+
+    @Test fun metersShareAudioSocketOnlyForTheCurrentTransmission() = exercise(true) { session, radio, udp ->
+        withTimeout(2000) { while ("sub meter 14" !in radio.commands) delay(10) }
+        assertEquals(listOf("sub meter 12", "sub meter 14"), radio.commands.filter { it.startsWith("sub meter") })
+        val bytes = meterPacket(12 to 6400, 14 to 192)
+        val packet = DatagramPacket(bytes, bytes.size, host, radio.udpPort)
+        val unexpectedPcm = CompletableDeferred<Unit>()
+        session.onAudioPcm = { unexpectedPcm.complete(Unit) }
+        udp.send(packet)
+        delay(60)
+        assertEquals(TxMeters(), session.txMeters())
+        assertTrue(session.setPtt(true))
+        assertEquals(TxMeters(), session.txMeters())
+        udp.send(packet)
+        withTimeout(1000) { while (session.txMeters().swr == null) delay(10) }
+        assertEquals(TxMeters(100f, 1.5f), session.txMeters())
+        assertFalse(unexpectedPcm.isCompleted)
+        assertTrue(session.setPtt(false))
+        assertEquals(TxMeters(), session.txMeters())
     }
 
     @Test fun transmitterOnlySendsWhileKeyedAndCancellationReleasesIt() = exercise(true) { session, radio, udp ->

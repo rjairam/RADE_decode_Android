@@ -25,6 +25,8 @@
     <string name="label_input">入力</string>
     <string name="label_output">出力</string>
     <string name="label_mic_input">マイク入力</string>
+    <!-- Added 2026-12-22 for FlexRadio transmit metering. -->
+    <string name="label_forward_power">進行波電力</string>
     <string name="btn_back_to_rx">受信に戻る</string>
     <string name="btn_tx">送信</string>
     <string name="btn_analog_monitor">アナログ受信</string>

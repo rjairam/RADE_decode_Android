@@ -58,6 +58,9 @@ internal class FakeFlexRadio(
                         cmd.startsWith("client bind ") -> result = owner
                         cmd == "sub radio all" -> send("S0|interlock state=READY tx_client_handle=0x00000000 tx_allowed=1")
                         cmd == "sub tx all" -> send("S0|transmit dax=" + if (attach) "1" else "0")
+                        cmd == "meter list" -> result = "meter 12.src=TX-#12.nam=FWDPWR#12.unit=dBm#" +
+                            "13.src=TX-#13.nam=REFPWR#13.unit=dBm#14.src=TX-#14.nam=SWR#14.unit=SWR#" +
+                            "18.src=AMP#18.nam=FWD#18.unit=dBm#"
                         cmd == "sub slice all" && (attach || restoreRadio) -> publishSlice()
                         cmd == "slice list" && (attach || restoreRadio) -> result = "2 "
                         cmd.startsWith("slice create") -> {

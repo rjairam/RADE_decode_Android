@@ -1,3 +1,4 @@
+// Modified 2026-12-22 to verify the compact FlexRadio TX readouts.
 package yakumo2683.RADEdecode.ui
 
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import yakumo2683.RADEdecode.network.flex.TxMeters
 
 class PttDockLayoutTest {
     @get:Rule val compose = createComposeRule()
@@ -41,7 +43,11 @@ class PttDockLayoutTest {
         var toggles = 0
         showDock(state, onToggleTx = { toggles++ })
         val before = txButtonBounds()
-        compose.runOnIdle { state.value = state.value.copy(isRunning = false, isTx = true, txLevelDb = -12f) }
+        compose.runOnIdle {
+            state.value = state.value.copy(isRunning = false, isTx = true, txLevelDb = -12f,
+                txMeters = TxMeters(45f, 1.25f))
+        }
+        compose.onNodeWithTag("tx_meters_compact").assertIsDisplayed()
         assertEquals(before, txButtonBounds())
         compose.runOnIdle {
             state.value = state.value.copy(pttControlError = true, pttStillReceiving = true, txInputError = true)
@@ -56,7 +62,7 @@ class PttDockLayoutTest {
         var releases = 0
         showDock(
             state,
-            onHoldPress = { state.value = state.value.copy(isRunning = false, isTx = true) },
+            onHoldPress = { state.value = state.value.copy(isRunning = false, isTx = true, txMeters = TxMeters()) },
             onHoldRelease = { releases++ }
         )
         compose.onNodeWithTag("tx_control").performTouchInput { down(center) }

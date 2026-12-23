@@ -20,6 +20,14 @@ In Preview 4, tap **DIGL** or **DIGU** under **Rig → Mode** to change the digi
 
 DAX streams pass directly between Android and the radio. You do not need a Windows DAX driver, virtual cable, CAT bridge or microphone coupling. This implementation handles bidirectional DAX **audio**. It does not implement DAX IQ or the full SmartSDR panadapter.
 
+## Transmit meters
+
+With FlexRadio TX enabled, the transmit screen shows **FWD POWER** in watts and **SWR** as a ratio. The power bar starts at 100 W full scale and steps up for higher readings until the end of the transmission. The SWR bar ends at 3+ and the number continues above that. Stations and Map show compact readings above PTT.
+
+The app discovers the radio’s own transmitter meters by name using the [SmartSDR metering protocol](https://github.com/flexradio/smartsdr-api-docs/wiki/Metering-Protocol). It keeps the RF drive setting, external amplifier meters and microphone level separate. It reads the [meter values](https://community.flexradio.com/discussion/6655792/metering-class-packet/p2) from VITA packets on the existing UDP connection. New readings appear only after this station has confirmed PTT. A dash replaces a reading after one second without updates. The app also suppresses SWR when the forward meter reports too little power to display.
+
+Preview 5 verification covered meter discovery and UDP headers on a physical radio without transmitting. Automated tests used synthetic RF values for the conversion, display and PTT checks. Live output readings still need comparison against the radio during an actual transmission.
+
 ## Transmit checks
 
 Transmit is off by default and the choice resets on disconnect. In receive-only mode RADE never requests a TX stream. To test both directions, disconnect and explicitly allow transmission before reconnecting. On an attached station, select the correct TX slice and enable DAX TX in SmartSDR first. Another DAX client may lose its TX selection when this app claims a stream. Verify your station configuration before switching clients.

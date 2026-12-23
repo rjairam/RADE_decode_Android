@@ -100,6 +100,23 @@ internal class FlexControl(
         }
     }
 
+    /** Optional telemetry. An unsupported meter must not tear down DAX or PTT. */
+    suspend fun subscribeTxMeters(meters: FlexTxMeters) {
+        if (txStream == null || stopping.get()) return
+        val list = try {
+            wire.command("meter list")
+        } catch (_: IOException) {
+            return
+        }
+        for (id in meters.configure(list)) {
+            try {
+                wire.command("sub meter $id", allowed = { !stopping.get() })
+            } catch (_: IOException) {
+                // The other meter may still work.
+            }
+        }
+    }
+
     private suspend fun waitFor(error: String, duration: Long = 2500, test: (FlexStatus) -> Boolean): FlexStatus {
         return withTimeoutOrNull(duration) { observed.first { stopping.get() || test(it) } }
             ?.takeUnless { stopping.get() } ?: throw IOException(error)

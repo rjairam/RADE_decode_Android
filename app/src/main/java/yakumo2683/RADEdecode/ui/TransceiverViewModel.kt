@@ -25,6 +25,7 @@ import yakumo2683.RADEdecode.AudioBridge
 import yakumo2683.RADEdecode.RxOutputTester
 import yakumo2683.RADEdecode.location.LocationTracker
 import yakumo2683.RADEdecode.network.flex.FlexSession
+import yakumo2683.RADEdecode.network.flex.TxMeters
 import yakumo2683.RADEdecode.network.flex.SmartLink
 import yakumo2683.RADEdecode.network.FreeDVReporter
 import yakumo2683.RADEdecode.network.HermesNetworkManager
@@ -134,6 +135,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         val inputLevelDb: Float = -100f,
         val outputLevelDb: Float = -100f,
         val txLevelDb: Float = -100f,
+        val txMeters: TxMeters? = null,
         val lastCallsign: String = "",
         val txCallsign: String = "",
         val spectrum: FloatArray = FloatArray(AudioBridge.SPECTRUM_BINS) { -100f },
@@ -1224,6 +1226,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
             inputLevelDb = -100f,
             outputLevelDb = -100f,
             txLevelDb = -100f,
+            txMeters = null,
             analogMonitor = false,
             pttStillReceiving = false,
             txStartError = false,
@@ -1524,7 +1527,12 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
             val monitor = launch {
                 while (isActive) {
                     flex.streaming = session.audioLinkUp
-                    delay(400)
+                    // Read independently of the microphone. Its level can be constant
+                    // even as RF output varies or the radio stops sending telemetry.
+                    val state = _uiState.value
+                    val readings = if (state.isTx && config.enableTx) session.txMeters() else null
+                    if (readings != state.txMeters) _uiState.value = state.copy(txMeters = readings)
+                    delay(if (state.isTx) 100L else 400L)
                 }
             }
             try {
@@ -1576,7 +1584,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
                     flexRig.value = RigController.RigState()
                     flexSession = null
                     flexJob = null
-                    _uiState.value = _uiState.value.copy(flexRxOnly = false, txSwitching = false)
+                    _uiState.value = _uiState.value.copy(flexRxOnly = false, txSwitching = false, txMeters = null)
                     _rigConnecting.value = false
                 }
             }
@@ -2286,6 +2294,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
                     inputLevelDb = svcState.inputLevelDb,
                     outputLevelDb = svcState.outputLevelDb,
                     txLevelDb = svcState.txLevelDb,
+                    txMeters = if (svcState.isTx && flexSession != null) _uiState.value.txMeters ?: TxMeters() else null,
                     lastCallsign = svcState.lastCallsign,
                     spectrum = svcState.spectrum,
                     unprocessedRejected = svcState.unprocessedRejected

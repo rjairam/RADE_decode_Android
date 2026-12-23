@@ -103,6 +103,7 @@ internal fun PttDockContent(
                 }
             }
         }
+        if (state.isTx) state.txMeters?.let { CompactTxMeters(it) }
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

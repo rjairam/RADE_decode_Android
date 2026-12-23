@@ -73,7 +73,7 @@ internal class FlexDax(
         }
     }
 
-    fun start(rxId: Int, txId: Int?, clientHandle: Int) {
+    fun start(rxId: Int, txId: Int?, clientHandle: Int, meters: FlexTxMeters? = null) {
         check(!started && scope.isActive)
         registerWan(clientHandle)
         started = true
@@ -93,8 +93,9 @@ internal class FlexDax(
                     // Some 8000 radios send VITA from 4993 while accepting
                     // client data on 4991. A WAN NAT may also remap the port.
                     if (!wan && packet.port != peer.port && packet.port != 4993) continue
-                    val frame = DaxVita.decode(buffer, packet.length, rxId) ?: continue
-                    receiver.receive(frame, System.nanoTime())
+                    val frame = DaxVita.decode(buffer, packet.length, rxId)
+                    if (frame != null) receiver.receive(frame, System.nanoTime())
+                    else meters?.receive(buffer, packet.length, System.nanoTime())
                 }
             } catch (_: Exception) {
                 if (isActive) onFailure("DAX receive stream failed.")

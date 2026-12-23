@@ -121,8 +121,10 @@ internal fun TransceiverContent(
                 Text(stringResource(message), color = Red400, fontSize = 12.sp)
             }
 
-            // ── Signal info cards (RX) ──
-            if (!state.isTx) {
+            // RF metering comes from the radio, independently of the mic level.
+            if (state.isTx) {
+                state.txMeters?.let { TxMeterPanel(it) }
+            } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -694,7 +696,10 @@ internal fun TxButton(
             .fillMaxWidth()
             .height(54.dp),
         shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = containerColor),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = if (isTx) Color.White else Color.Black
+        ),
         contentPadding = contentPadding,
         interactionSource = interactionSource
     ) {

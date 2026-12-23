@@ -366,6 +366,11 @@ its decoded audio is saved as a WAV file that you can replay or share.
 **Hold-to-Talk.** With **Settings → PTT → Hold-to-Talk PTT** on, the TX button
 works like a walkie-talkie: hold it to transmit, release it to receive.
 
+**FlexRadio transmit meters.** Preview 5 shows the radio’s measured forward RF
+power in watts and SWR above the microphone meter. A dash means the reading is
+missing or stale. The same readings appear in compact form on Stations and Map.
+See [meter behavior and testing](docs/flexradio.md#transmit-meters).
+
 **Transmitting from Stations and Map.** While the receiver is running, these two
 tabs show the same TX button in a bar above the navigation bar. Beside it are the
 sync state, the SNR, and your frequency on receive, and the time on air and the

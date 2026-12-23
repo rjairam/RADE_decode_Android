@@ -1,3 +1,4 @@
+// Modified 2026-12-22 to verify FlexRadio TX readouts and PTT layout.
 package yakumo2683.RADEdecode.ui
 
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import yakumo2683.RADEdecode.network.flex.TxMeters
 
 class TransceiverLayoutTest {
     @get:Rule val compose = createComposeRule()
@@ -46,6 +48,31 @@ class TransceiverLayoutTest {
         compose.runOnIdle { assertEquals(1, txClicks); assertEquals(1, stopClicks) }
     }
 
+    @Test fun txShowsMeasuredPowerAndSwrAndClearsStaleValues() {
+        val state = mutableStateOf(TransceiverViewModel.UiState(isTx = true, txMeters = TxMeters(87.5f, 1.25f)))
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.requiredSize(320.dp, 360.dp)) {
+                    TransceiverContent(state.value, {}, {}, {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithTag("tx_power").assertIsDisplayed().assertTextContains("%.1f W".format(87.5f))
+        compose.onNodeWithTag("tx_swr").assertIsDisplayed().assertTextContains("%.2f:1".format(1.25f))
+        val before = compose.onNodeWithTag("tx_control").fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle { state.value = state.value.copy(txMeters = TxMeters(500f, 3.5f)) }
+        compose.onNodeWithTag("tx_power").assertTextContains("600")
+        compose.onNodeWithTag("tx_swr").assertTextContains("%.2f:1".format(3.5f))
+        compose.runOnIdle { state.value = state.value.copy(txMeters = TxMeters()) }
+        compose.onNodeWithTag("tx_power").assertTextContains("— W")
+        compose.onNodeWithTag("tx_swr").assertTextContains("—")
+        assertEquals(before, compose.onNodeWithTag("tx_control").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag("start_stop_control").assertIsDisplayed()
+        compose.runOnIdle { state.value = state.value.copy(isTx = false, isRunning = true) }
+        compose.onNodeWithTag("tx_power").assertDoesNotExist()
+        compose.onNodeWithTag("tx_swr").assertDoesNotExist()
+    }
+
     @Test fun holdToTalkStillReleasesAfterTxHeaderReplacesCallsign() {
         val state = mutableStateOf(TransceiverViewModel.UiState(isRunning = true,
             pttHoldMode = true, lastCallsign = "DJ4MO"))
@@ -54,12 +81,13 @@ class TransceiverLayoutTest {
             MaterialTheme {
                 Box(Modifier.requiredSize(320.dp, 360.dp)) {
                     TransceiverContent(state.value, {}, {},
-                        { state.value = state.value.copy(isTx = true) }, { releases++ }, {})
+                        { state.value = state.value.copy(isTx = true, txMeters = TxMeters()) }, { releases++ }, {})
                 }
             }
         }
         compose.onNodeWithTag("tx_control").performTouchInput { down(center) }
         compose.waitForIdle()
+        compose.runOnIdle { state.value = state.value.copy(txMeters = TxMeters(42f, 1.2f)) }
         compose.onNodeWithTag("tx_control").assertIsDisplayed().performTouchInput { up() }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(1, releases) }

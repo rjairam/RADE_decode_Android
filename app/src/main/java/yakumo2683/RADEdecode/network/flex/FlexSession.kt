@@ -35,6 +35,7 @@ internal class FlexSession(
     private val lanUdpPort: Int = 4991
 ) : NetworkAudioRig {
     private val failure = CompletableDeferred<String>()
+    private val meters = if (config.enableTx) FlexTxMeters() else null
     @Volatile private var control: FlexControl? = null
     @Volatile private var audio: FlexDax? = null
     @Volatile private var keyedAt: Long? = null
@@ -46,6 +47,11 @@ internal class FlexSession(
     override val isConnected get() = control != null && !failure.isCompleted
     override val audioLinkUp get() = audio?.audioLinkUp == true
     val standalone get() = config.sliceIndex == null
+    fun txMeters(): TxMeters {
+        val start = keyedAt
+        if (start == null || !isConnected || control?.state?.value?.ptt != true) return TxMeters()
+        return meters?.snapshot(start, System.nanoTime()) ?: TxMeters()
+    }
     val txReady get() = isConnected && audioLinkUp && canTransmit && keyedAt == null && control?.txReady == true
     override var onAudioPcm: ((ShortArray) -> Unit)?
         get() = audio?.onAudioPcm
@@ -69,11 +75,12 @@ internal class FlexSession(
                     )
                     ensureActive()
                     sliceIndex = streams.sliceIndex
-                    dax.start(streams.rxId, streams.txId, streams.clientHandle)
+                    dax.start(streams.rxId, streams.txId, streams.clientHandle, meters)
                     audio = dax
                     canTransmit = config.enableTx && streams.txId != null
                     control = client
                     coroutineScope {
+                        if (meters != null) launch { client.subscribeTxMeters(meters) }
                         launch { client.state.collect { if (it.connected) onState(it) } }
                         launch {
                             // DAX RX and radio control are independent. A silent receiver

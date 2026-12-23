@@ -26,6 +26,8 @@
     <string name="label_input">INPUT</string>
     <string name="label_output">OUTPUT</string>
     <string name="label_mic_input">MIC INPUT</string>
+    <!-- Added 2026-12-22 for FlexRadio transmit metering. -->
+    <string name="label_forward_power">FWD POWER</string>
     <string name="btn_back_to_rx">BACK TO RX</string>
     <string name="btn_tx">TX</string>
     <string name="btn_analog_monitor">ANALOG MONITOR</string>

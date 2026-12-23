@@ -1272,7 +1272,7 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
         }
 
         // ── S-Meter ──
-        // Flex DAX carries audio. No RF meter subscription is requested.
+        // Flex subscribes to TX output and SWR, not the receive S-meter.
         if (connMode == 5) return@Column
         SectionLabel(stringResource(R.string.header_s_meter))
 
