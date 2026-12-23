@@ -76,6 +76,12 @@
     <string name="stations_sort_callsign_menu">コールサイン A → Z</string>
     <string name="stations_sort_recent_menu">更新が新しい順</string>
     <string name="stations_frequency_unknown">周波数不明</string>
+    <!-- Station tap tuning added 2026-12-22 for RADE Flex Preview. -->
+    <string name="stations_tune_hint">局をタップして周波数を合わせる</string>
+    <string name="stations_tune_connect">「リグ」で無線機を接続してください</string>
+    <string name="stations_tune_tx">送信中は周波数を変更できません</string>
+    <string name="stations_tune_action">%1$s に合わせる</string>
+    <string name="stations_on_frequency">現在の受信周波数</string>
     <plurals name="stations_group_count">
         <item quantity="other">%d 局</item>
     </plurals>

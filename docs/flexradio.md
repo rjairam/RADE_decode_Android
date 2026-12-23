@@ -10,6 +10,7 @@ This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX
 4. To follow an existing SmartSDR station instead, enter its **numeric slice ID** (0–7) and match its existing DAX RX channel. The numeric ID may differ from the displayed letter. This mode binds to that station. Tuning from RADE changes that slice for both clients.
 5. Leave **Allow transmit** off and tap **Connect**. Wait for **DAX audio received**. On the Receiver tab, tap **Start**. The analog monitor plays the raw slice audio. The normal receiver decodes RADE. FreeDV Reporter follows the slice frequency when enabled.
 6. On the Rig tab, enter a frequency in kHz and tap **Set**. This requests DIGL below 10 MHz and DIGU at or above 10 MHz. For 14.236 MHz, enter `14236`. The app asks the radio for a fresh slice report after tuning, then saves the confirmed frequency. Confirm the filter on the radio.
+7. In Preview 3, you can also tap any station with a valid frequency in **Stations**. This uses the same tuning and sideband controls as **Set**. The dial above the list and check marks on matching rows follow the radio’s reported frequency. Attaching to an existing slice means a tap will also retune that slice in SmartSDR.
 
 DAX streams pass directly between Android and the radio. You do not need a Windows DAX driver, virtual cable, CAT bridge or microphone coupling. This implementation handles bidirectional DAX **audio**. It does not implement DAX IQ or the full SmartSDR panadapter.
 

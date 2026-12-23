@@ -1,10 +1,36 @@
+// Modified 2026-12-22 for station tap tuning in RADE Flex Preview.
 package yakumo2683.RADEdecode.ui
 
 import org.junit.Assert.*
 import org.junit.Test
 import yakumo2683.RADEdecode.network.FreeDVReporter.ReporterStation
+import yakumo2683.RADEdecode.network.HermesNetworkManager
+import yakumo2683.RADEdecode.network.RigController
 
 class StationListTest {
+    @Test fun tuningRequiresAConnectedLocalReceiverAndAValidDial() {
+        val rig = RigController.RigState(connected = true, freqHz = 14_100_000)
+        val hermes = HermesNetworkManager.State()
+        val tuning = stationTuningFor(rig, hermes, connecting = false, transmitting = false)
+        assertEquals(14_100_000L, tuning.dialHz)
+        assertTrue(tuning.canTune(14_236_125))
+        for (hz in listOf(-1L, 0L, 9999L, 1_300_000_001L)) assertFalse(tuning.canTune(hz))
+        assertFalse(stationTuningFor(rig.copy(connected = false), hermes, false, false).canTune(14_236_000))
+        assertFalse(stationTuningFor(rig.copy(ptt = true), hermes, false, false).canTune(14_236_000))
+        assertFalse(stationTuningFor(rig, hermes, true, false).canTune(14_236_000))
+        assertFalse(stationTuningFor(rig, hermes, false, true).canTune(14_236_000))
+    }
+
+    @Test fun hermesNeverClampsAStationToAnotherFrequency() {
+        val rig = RigController.RigState()
+        val hermes = HermesNetworkManager.State(connected = true, freqHz = 7_177_000)
+        val tuning = stationTuningFor(rig, hermes, false, false)
+        assertEquals(7_177_000L, tuning.dialHz)
+        assertTrue(tuning.canTune(60_000_000))
+        assertFalse(tuning.canTune(60_000_001))
+        assertFalse(stationTuningFor(rig, hermes.copy(ptt = true), false, false).canTune(14_236_000))
+    }
+
     private fun station(
         id: String, callsign: String, hz: Long, lastUpdate: Long = 0,
         transmitting: Boolean = false, receiving: Boolean = false,

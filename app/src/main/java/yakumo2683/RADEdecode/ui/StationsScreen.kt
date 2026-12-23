@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for station tap tuning in RADE Flex Preview.
 package yakumo2683.RADEdecode.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -74,9 +75,10 @@ private val StationSort.menuLabelRes: Int
         StationSort.RECENT -> R.string.stations_sort_recent_menu
     }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun StationsScreen(
+internal fun StationsScreen(
+    tuning: StationTuning,
+    onTune: (Long) -> Unit,
     reporter: FreeDVReporter? = null,
     txCallsign: String = "",
     reporterEnabled: Boolean = true,
@@ -243,40 +245,77 @@ fun StationsScreen(
                 }
             }
         } else {
-            val listState = rememberLazyListState()
-            // A newly chosen order is shown from its top. Left alone, the list
-            // would follow the row that was first to wherever it went.
-            var shownSort by remember { mutableStateOf(sort) }
-            LaunchedEffect(sort) {
-                if (shownSort != sort) {
-                    shownSort = sort
-                    listState.scrollToItem(0)
+            StationRows(filteredStations, sort, tuning, onTune)
+        }
+    }
+}
+
+private fun dialLabel(hz: Long): String {
+    val value = if (hz % 1000L == 0L) "%.3f".format(hz / 1_000_000.0)
+        else "%.6f".format(hz / 1_000_000.0).trimEnd('0')
+    return "$value MHz"
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun StationRows(
+    filteredStations: List<FreeDVReporter.ReporterStation>,
+    sort: StationSort,
+    tuning: StationTuning,
+    onTune: (Long) -> Unit
+) {
+    val hint = when {
+        tuning.connecting -> R.string.rig_connecting
+        tuning.transmitting -> R.string.stations_tune_tx
+        tuning.dialHz == null -> R.string.stations_tune_connect
+        else -> R.string.stations_tune_hint
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(stringResource(hint), modifier = Modifier.weight(1f), color = OnSurfaceDim, fontSize = 12.sp)
+        tuning.dialHz?.takeIf { it > 0 }?.let {
+            Text(dialLabel(it), color = Cyan400, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace)
+        }
+    }
+    if (tuning.error.isNotEmpty()) {
+        Text(tuning.error, color = Red400, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    }
+    val listState = rememberLazyListState()
+    // A newly chosen order is shown from its top. Left alone, the list
+    // would follow the row that was first to wherever it went.
+    var shownSort by remember { mutableStateOf(sort) }
+    LaunchedEffect(sort) {
+        if (shownSort != sort) {
+            shownSort = sort
+            listState.scrollToItem(0)
+        }
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.testTag("station_list"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (sort == StationSort.FREQUENCY) {
+            for (group in groupByFrequency(filteredStations)) {
+                stickyHeader(key = "frequency-${group.frequencyKhz}", contentType = "frequency") {
+                    FrequencyHeader(group)
+                }
+                // The header carries the frequency of these rows.
+                items(group.stations, key = { it.connectionId }, contentType = { "station" }) { station ->
+                    StationCard(station, false, tuning, onTune)
                 }
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.testTag("station_list"),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (sort == StationSort.FREQUENCY) {
-                    for (group in groupByFrequency(filteredStations)) {
-                        stickyHeader(key = "frequency-${group.frequencyKhz}", contentType = "frequency") {
-                            FrequencyHeader(group)
-                        }
-                        // The header carries the frequency of these rows.
-                        items(group.stations, key = { it.connectionId }, contentType = { "station" }) { station ->
-                            StationCard(station, showFrequency = false)
-                        }
-                    }
-                } else {
-                    items(
-                        sortStations(filteredStations, sort),
-                        key = { it.connectionId },
-                        contentType = { "station" }
-                    ) { station ->
-                        StationCard(station, showFrequency = true)
-                    }
-                }
+        } else {
+            items(
+                sortStations(filteredStations, sort),
+                key = { it.connectionId },
+                contentType = { "station" }
+            ) { station ->
+                StationCard(station, true, tuning, onTune)
             }
         }
     }
@@ -382,14 +421,32 @@ private fun FrequencyHeader(group: FrequencyGroup) {
 }
 
 @Composable
-private fun StationCard(station: FreeDVReporter.ReporterStation, showFrequency: Boolean) {
+private fun StationCard(
+    station: FreeDVReporter.ReporterStation,
+    showFrequency: Boolean,
+    tuning: StationTuning,
+    onTune: (Long) -> Unit
+) {
     val isTx = station.transmitting
+    // Headers round to kHz. Only the actual report identifies the exact dial.
+    val hz = station.frequency
+    val onFrequency = hz > 0 && hz == tuning.dialHz
+    val action = if (tuning.canTune(hz)) {
+        Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = stringResource(R.string.stations_tune_action, dialLabel(hz))
+        ) { onTune(hz) }
+    } else Modifier
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (isTx) Red400.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline,
+                when {
+                    onFrequency -> Cyan400
+                    isTx -> Red400.copy(alpha = 0.5f)
+                    else -> MaterialTheme.colorScheme.outline
+                },
                 RoundedCornerShape(10.dp)
             ),
         shape = RoundedCornerShape(10.dp),
@@ -397,8 +454,9 @@ private fun StationCard(station: FreeDVReporter.ReporterStation, showFrequency: 
     ) {
         Row(
             modifier = Modifier
-                .padding(12.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .then(action)
+                .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -434,22 +492,31 @@ private fun StationCard(station: FreeDVReporter.ReporterStation, showFrequency: 
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                if (showFrequency && station.frequency > 0) {
+                if (hz > 0 && (showFrequency || hz % 1000L != 0L)) {
                     Text(
-                        text = "%.3f MHz".format(station.frequency / 1_000_000.0),
+                        text = dialLabel(hz),
                         fontSize = 13.sp,
                         fontFamily = FontFamily.Monospace,
                         color = Cyan400
                     )
                 }
-                Text(
-                    text = station.version,
-                    fontSize = 10.sp,
-                    color = OnSurfaceDim,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 120.dp)
-                )
+                Row(
+                    modifier = Modifier.widthIn(max = 120.dp).heightIn(min = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (onFrequency) {
+                        Icon(Icons.Default.Check, stringResource(R.string.stations_on_frequency),
+                            modifier = Modifier.size(16.dp), tint = Cyan400)
+                    }
+                    Text(
+                        text = station.version,
+                        fontSize = 10.sp,
+                        color = OnSurfaceDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

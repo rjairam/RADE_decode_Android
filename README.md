@@ -386,8 +386,16 @@ callsign set, the app keeps a live connection to qso.freedv.org:
 The **Stations** tab lists every online station with its grid, frequency, and
 what it is doing: `TX`, or what it receives (`RX K1ABC 12 dB`). Filter the list
 by band, and sort it by frequency (the default: the stations on one frequency
-are grouped under a header), callsign, or latest report. The **Map** tab plots
-the stations on a world map:
+are grouped under a header), callsign, or latest report.
+
+In Flex Preview 3, **tap a station to tune your connected radio**. Each row uses
+the exact frequency the station reported, even when the group heading rounds it
+to the nearest kHz. A check mark shows which stations match your current dial.
+You can tune to a station marked TX while you are receiving. Tuning is disabled
+while you transmit, while the radio connects, and for rows without a usable
+frequency. Without radio control, a tap leaves your manual dial unchanged.
+
+The **Map** tab plots the stations on a world map.
 
 | Marker / line | Meaning |
 |---|---|

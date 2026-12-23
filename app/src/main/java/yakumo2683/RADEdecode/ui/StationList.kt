@@ -1,6 +1,38 @@
+// Modified 2026-12-22 for station tap tuning in RADE Flex Preview.
 package yakumo2683.RADEdecode.ui
 
 import yakumo2683.RADEdecode.network.FreeDVReporter.ReporterStation
+import yakumo2683.RADEdecode.network.HermesNetworkManager
+import yakumo2683.RADEdecode.network.RigController
+
+/** Only a live radio can tune. The manual Reporter frequency is never a radio. */
+internal data class StationTuning(
+    val dialHz: Long? = null,
+    val connecting: Boolean = false,
+    val transmitting: Boolean = false,
+    val maxHz: Long = 1_300_000_000L,
+    val error: String = ""
+) {
+    fun canTune(hz: Long) = dialHz != null && !connecting && !transmitting && hz in 10_000L..maxHz
+}
+
+internal fun stationTuningFor(
+    rig: RigController.RigState,
+    hermes: HermesNetworkManager.State,
+    connecting: Boolean,
+    transmitting: Boolean
+) = StationTuning(
+    dialHz = when {
+        hermes.connected -> hermes.freqHz
+        rig.connected -> rig.freqHz
+        else -> null
+    },
+    connecting = connecting || hermes.connecting,
+    transmitting = transmitting || (rig.connected && rig.ptt) || (hermes.connected && hermes.ptt),
+    // Hermes clamps larger inputs to 60 MHz. Never tune to a different frequency.
+    maxHz = if (hermes.connected) 60_000_000L else 1_300_000_000L,
+    error = if (rig.connected) rig.frequencyError else ""
+)
 
 /** Order of the Stations list. [prefValue] is what is saved: do not rename it. */
 enum class StationSort(val prefValue: String) {

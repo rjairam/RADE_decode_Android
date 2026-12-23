@@ -765,7 +765,8 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         // Sending now skips the key-on branch below and falsely looks like TX.
         val flexRadio = flexSession
         if ((flexRadio != null && (!flexRadio.txReady || audioService?.networkRig !== flexRadio)) ||
-            _rigConnecting.value || icomLinkLostHandling || icomAutoReconnectJob?.isActive == true ||
+            frequencySetJob?.isActive == true || _rigConnecting.value ||
+            icomLinkLostHandling || icomAutoReconnectJob?.isActive == true ||
             (icomNetwork.isConnected && !rigController.isConnected)) {
             Log.w("TransceiverVM", "TX refused: radio connection/PTT is not ready")
             _uiState.value = _uiState.value.copy(txStartError = true)
@@ -2130,7 +2131,28 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
 
     private var frequencySetJob: Job? = null
 
-    fun rigSetFreq(hz: Long) {
+    internal val stationTuning = combine(
+        rigState, hermesState, rigConnecting,
+        uiState.map { it.isTx || it.txSwitching }.distinctUntilChanged(), pttReleasePending
+    ) { rig, hermes, connecting, tx, releasing ->
+        stationTuningFor(rig, hermes, connecting, tx || releasing)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, StationTuning())
+
+    internal fun tuneStation(hz: Long) {
+        // The connection or PTT can change between drawing the row and a tap.
+        val ui = _uiState.value
+        val activeRig = if (flexSession != null) flexRig.value else rigController.state.value
+        val live = stationTuningFor(
+            activeRig, hermesState.value, _rigConnecting.value,
+            ui.isTx || ui.txSwitching || audioService?.state?.value?.isTx == true ||
+                pttKeyedByApp || rtsPttKeyed || pttReleasePending.value
+        )
+        if (live.canTune(hz)) setDial(hz, allowManual = false)
+    }
+
+    fun rigSetFreq(hz: Long) = setDial(hz, allowManual = true)
+
+    private fun setDial(hz: Long, allowManual: Boolean) {
         if (hz !in 10_000L..1_300_000_000L) return
         frequencySetJob?.cancel()
         flexSession?.let { session ->
@@ -2152,6 +2174,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
         if (!rigController.isConnected) {
+            if (!allowManual) return
             // No CAT at all: keep the value as the manual dial frequency and
             // report it to FreeDV Reporter, like freedv-gui's frequency box.
             prefs.edit().putLong("manual_freq_hz", hz).apply()

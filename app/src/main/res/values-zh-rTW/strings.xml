@@ -76,6 +76,12 @@
     <string name="stations_sort_callsign_menu">呼號 A → Z</string>
     <string name="stations_sort_recent_menu">最近活動</string>
     <string name="stations_frequency_unknown">頻率未知</string>
+    <!-- Station tap tuning added 2026-12-22 for RADE Flex Preview. -->
+    <string name="stations_tune_hint">點選電臺即可調頻</string>
+    <string name="stations_tune_connect">請先在「電台」中連接無線電設備</string>
+    <string name="stations_tune_tx">發射時無法調頻</string>
+    <string name="stations_tune_action">調至 %1$s</string>
+    <string name="stations_on_frequency">與目前接收頻率相同</string>
     <plurals name="stations_group_count">
         <item quantity="other">%d 台</item>
     </plurals>

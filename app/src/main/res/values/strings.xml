@@ -77,6 +77,12 @@
     <string name="stations_sort_callsign_menu">Callsign A–Z</string>
     <string name="stations_sort_recent_menu">Most recent activity</string>
     <string name="stations_frequency_unknown">No frequency</string>
+    <!-- Station tap tuning added 2026-12-22 for RADE Flex Preview. -->
+    <string name="stations_tune_hint">Tap a station to tune</string>
+    <string name="stations_tune_connect">Connect a radio in Rig to tune</string>
+    <string name="stations_tune_tx">Tuning paused during transmit</string>
+    <string name="stations_tune_action">Tune to %1$s</string>
+    <string name="stations_on_frequency">On your dial frequency</string>
     <plurals name="stations_group_count">
         <item quantity="one">%d station</item>
         <item quantity="other">%d stations</item>

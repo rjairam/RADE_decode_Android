@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for station tap tuning in RADE Flex Preview.
 package yakumo2683.RADEdecode
 
 import android.app.Activity
@@ -167,12 +168,15 @@ fun RADEDecodeApp(viewModel: TransceiverViewModel = viewModel()) {
                 val uiState by viewModel.uiState.collectAsState()
                 val reporterEnabled by viewModel.reporterEnabledPref.collectAsState()
                 val stationSort by viewModel.stationSort.collectAsState()
+                val tuning by viewModel.stationTuning.collectAsState()
                 StationsScreen(
                     reporter = viewModel.reporter,
                     txCallsign = uiState.txCallsign,
                     reporterEnabled = reporterEnabled,
                     sort = stationSort,
-                    onSortChange = viewModel::setStationSort
+                    onSortChange = viewModel::setStationSort,
+                    tuning = tuning,
+                    onTune = viewModel::tuneStation
                 )
             }
             composable("map") { ReporterMapScreen(viewModel.reporter) }
