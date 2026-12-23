@@ -1,6 +1,8 @@
 # RADE Flex Preview
 
-This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. Preview 2 was tested against a simulated radio and in receive-only mode on a physical radio. The live test used a standalone station and the local network option over a VPN. It confirmed tuning to 14.236 MHz in DIGU and 30 seconds of continuous DAX reception. Live SmartLink sign-in, transmission and interoperability across firmware versions still need verification.
+This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. [Download Preview 10](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-preview-10) for ARM64 Android devices.
+
+In a live receive-only test, Preview 10 used a remembered SmartLink login, matched the locally verified radio certificate, opened its own slice at the saved frequency and received 725,120 DAX samples over 30 seconds. A previous LAN test over a VPN confirmed standalone tuning to 14.236 MHz in DIGU. These checks covered one radio. Transmission, RF power changes and interoperability across firmware versions still need live testing.
 
 ## First connection on the LAN
 
@@ -63,7 +65,7 @@ See [SmartLink setup and credentials](flex-smartlink.md). Pair the radio certifi
 Use JDK 21, Android SDK 35 and CMake 3.22.1. The Gradle wrapper resolves the NDK and the native build fetches Oboe. Put your SDK path in `local.properties` or set `ANDROID_HOME`. No SmartLink credentials are required to build, test or use LAN mode.
 
 ```sh
-git clone --branch feature/flexradio https://github.com/rjairam/RADE_decode_Android.git
+git clone --branch flex-preview-10 https://github.com/rjairam/RADE_decode_Android.git
 cd RADE_decode_Android
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```

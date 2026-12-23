@@ -2,6 +2,8 @@
 
 This experimental implementation connects to a radio already registered to your SmartLink account. It requires a compatible FlexRadio application registration. A SmartLink account alone does not give an app a client ID. Local FlexRadio operation works independently of SmartLink.
 
+The [Preview 10 APK](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-preview-10) supports **Use email and password**. Direct sign-in, radio discovery, remembered login, certificate pairing and DAX reception were checked with a physical radio. Browser sign-in needs a separate callback-enabled registration. **For receive only, turn off Allow transmit before connecting.**
+
 ## Provision the application
 
 The app maintainer should request a public native client from FlexRadio for this application. Confirm that SmartLink accepts ID tokens issued for that client. Ask for these settings.
@@ -29,7 +31,7 @@ In builds with direct sign-in enabled, the bundled client ID is used only for em
 
 ### Choosing a saved password
 
-With **Use email and password** on, tap **Use saved password**. Preview 9 asks Android’s Credential Manager on Android 14 and later. If Google Password Manager is your selected provider, it can offer matching logins. The provider controls which accounts are available. A password saved for a website or another app may require a manual selection through the keyboard or Autofill. RADE does not claim an association with FlexRadio’s website.
+With **Use email and password** on, tap **Use saved password**. The app asks Android’s Credential Manager on Android 14 and later. If Google Password Manager is your selected provider, it can offer matching logins. The provider controls which accounts are available. A password saved for a website or another app may require a manual selection through the keyboard or Autofill. RADE does not claim an association with FlexRadio’s website.
 
 On Android 8–13, or if the system picker cannot offer a matching login, the button requests Android Autofill. You can also tap either field to see suggestions. If nothing appears, check the preferred Autofill service in Android settings.
 
@@ -42,7 +44,7 @@ With **Remember login on this device**, the app saves only an encrypted refresh 
 ## Prepare the radio and pair its certificate
 
 1. Register the radio using SmartSDR or Maestro. Follow [FlexRadio's SmartLink setup](https://helpdesk.flexradio.com/hc/en-us/articles/27808005218203-How-to-Set-Up-SmartLink). Confirm both TCP and UDP pass **in the same group**, either manually forwarded ports or UPnP ports. The app requires an IPv4 endpoint and does not implement hole punching.
-2. On the radio's trusted private LAN, sign in, select its serial number, enter its private IPv4 address and tap **Read LAN certificate**. The app reads the leaf certificate on TCP 4994 and aborts the handshake without sending commands. This requires the SmartLink TLS listener to be active and reachable locally.
+2. On the radio's trusted private LAN, sign in, select its serial number, enter its private IPv4 address and tap **Read LAN certificate**. RADE first asks the SmartLink broker to prepare the selected radio. It reads the local certificate on TCP 4994 and stops the handshake without sending any radio commands. Some radios accept the handshake only after broker authorization. A new authorization is requested when you connect.
 3. Confirm the address and radio identity before accepting the fingerprint. For an independent check, substitute the radio's LAN IP below and run the command on a trusted computer connected to the radio's network.
 
    ```sh
@@ -50,7 +52,7 @@ With **Remember login on this device**, the app saves only an encrypted refresh 
    ```
 
    Enter the 64 hexadecimal characters if pairing manually. Colons and spaces are allowed. If the fingerprint changes, verify it locally before replacing it. A fingerprint learned solely from the remote connection cannot establish the radio's identity.
-4. Test the remote connection from a different network. For a receive-only test, switch **Allow transmit** off in SmartLink before connecting. Preview 6 defaults to on and remembers this choice separately from the LAN setting. Check the selected slice and DAX channel, then confirm received audio before considering transmit.
+4. Test the remote connection from a different network. For a receive-only test, switch **Allow transmit** off in SmartLink before connecting. This setting defaults to on and is remembered separately for LAN and SmartLink. Check the selected slice and DAX channel, then confirm received audio before considering transmit.
 
 ## Transport and verification
 

@@ -236,11 +236,11 @@ class FlexControlTest {
         FakeFlexRadio(wan = true, sendStreamIds = false).use { radio ->
             val ctl = FlexControl(radio.connect())
             var registered = 0
-            val streams = ctl.start(51234, wanHandle = "0x12ab", enableTx = true) { registered = it }
+            val streams = ctl.start(51234, wanHandle = "realm|example-123", enableTx = true) { registered = it }
             assertEquals(0xAABBCCDD.toInt(), registered)
             assertEquals(registered, streams.clientHandle)
             assertEquals(0x84000013.toInt(), streams.txId)
-            assertEquals("wan validate handle=0x12ab", radio.commands.first())
+            assertEquals("wan validate handle=realm|example-123", radio.commands.first())
             assertEquals(0, radio.udpPort)
             assertTrue("stream set 0x84000013 tx=1" in radio.commands)
             assertTrue(radio.commands.none { it.startsWith("dax audio set") })

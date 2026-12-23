@@ -71,7 +71,7 @@ internal class FlexWire(
             }
         }
         if (wanHandle != null) {
-            require(wanHandle.matches(Regex("[A-Za-z0-9_.+/=-]{1,512}"))) { "Invalid SmartLink handle" }
+            require(validWanHandle(wanHandle)) { "Invalid SmartLink handle" }
             command("wan validate handle=$wanHandle")
         }
         val handle = withTimeoutOrNull(5_000) { hello.await() }

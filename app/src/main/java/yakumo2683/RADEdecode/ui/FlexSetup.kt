@@ -129,7 +129,8 @@ internal class FlexSetup(private val app: Application, private val scope: Corout
     }
 
     fun inspect() = perform {
-        proposedPin = SmartLink.inspectLanFingerprint(host.trim())
+        proposedPin = ""
+        proposedPin = SmartLink.inspectLanFingerprint(host.trim(), serial)
     }
 
     fun settings(): FlexSettings? {

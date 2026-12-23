@@ -113,48 +113,57 @@ object SmartLink {
         }
     }
 
-    suspend fun inspectLanFingerprint(lanHost: String): String = withContext(Dispatchers.IO) {
-        SmartLinkTls.inspectLanFingerprint(lanHost.trim())
-    }
+    // Some radios close even a LAN TLS handshake until the broker signals
+    // connect_ready. This request is for inspection only. Discard its handle
+    // and request a new one after the operator verifies the fingerprint.
+    suspend fun inspectLanFingerprint(lanHost: String, serial: String): String =
+        withReadyRadio(serial) { _, _ -> SmartLinkTls.inspectLanFingerprint(lanHost.trim()) }
 
     suspend fun connect(serial: String, certificateSha256: String): SmartLinkConnection {
         val pin = SmartLinkTls.normalizePin(certificateSha256)
-        val active = login.get() ?: throw IOException("Sign in to SmartLink first.")
         var socket: Socket? = null
         try {
-            return withContext(Dispatchers.IO) {
-                gate.withLock {
-                    checkLogin(active)
-                    val previous = active.session ?: throw IOException("Sign in to SmartLink first.")
-                    val session = SmartLinkAuth.current(previous)
-                    // Persist rotated refresh tokens immediately, even if the radio is offline.
-                    if (session.refreshToken != null && session.refreshToken != previous.refreshToken) {
-                        active.store?.save(session.refreshToken) { checkLogin(active) }
-                    }
-                    active.session = session
-                    currentCoroutineContext().ensureActive()
-                    checkLogin(active)
-                    withBroker(session) { broker ->
-                        val radio = broker.radios().singleOrNull { it.serial == serial }
-                            ?: throw IOException("The selected radio is no longer listed on SmartLink.")
-                        if (!radio.reachable) throw IOException("SmartLink requires a working forwarded or UPnP port pair.")
-                        currentCoroutineContext().ensureActive()
-                        checkLogin(active)
-                        val handle = broker.connectHandle(radio.serial)
-                        currentCoroutineContext().ensureActive()
-                        checkLogin(active)
-                        val tls = SmartLinkTls.radio(radio, pin)
-                        socket = tls
-                        currentCoroutineContext().ensureActive()
-                        checkLogin(active)
-                        SmartLinkConnection(tls, radio.host, radio.udpPort, handle)
-                    }
-                }
+            return withReadyRadio(serial) { radio, handle ->
+                val tls = SmartLinkTls.radio(radio, pin)
+                socket = tls
+                SmartLinkConnection(tls, radio.host, radio.udpPort, handle)
             }
         } catch (e: Throwable) {
             // A dispatcher hop can deliver cancellation after the TLS handshake.
             runCatching { socket?.close() }
             throw e
+        }
+    }
+
+    private suspend fun <T> withReadyRadio(serial: String, block: (SmartLinkRadio, String) -> T): T {
+        val active = login.get() ?: throw IOException("Sign in to SmartLink first.")
+        return withContext(Dispatchers.IO) {
+            gate.withLock {
+                checkLogin(active)
+                val previous = active.session ?: throw IOException("Sign in to SmartLink first.")
+                val session = SmartLinkAuth.current(previous)
+                // Persist rotated refresh tokens immediately, even if the radio is offline.
+                if (session.refreshToken != null && session.refreshToken != previous.refreshToken) {
+                    active.store?.save(session.refreshToken) { checkLogin(active) }
+                }
+                active.session = session
+                currentCoroutineContext().ensureActive()
+                checkLogin(active)
+                withBroker(session) { broker ->
+                    val radio = broker.radios().singleOrNull { it.serial == serial }
+                        ?: throw IOException("The selected radio is no longer listed on SmartLink.")
+                    if (!radio.reachable) throw IOException("SmartLink requires a working forwarded or UPnP port pair.")
+                    currentCoroutineContext().ensureActive()
+                    checkLogin(active)
+                    val handle = broker.connectHandle(radio.serial)
+                    currentCoroutineContext().ensureActive()
+                    checkLogin(active)
+                    val result = block(radio, handle)
+                    currentCoroutineContext().ensureActive()
+                    checkLogin(active)
+                    result
+                }
+            }
         }
     }
 
@@ -229,8 +238,8 @@ internal class SmartLinkBroker(private val input: BufferedSource, private val ou
             if (!line.startsWith("radio connect_ready ")) return@receive null
             val fields = fields(line)
             if (fields["serial"] != serial) return@receive null
-            fields["handle"]?.takeIf { it.matches(Regex("[A-Za-z0-9_.+/=-]{1,512}")) }
-                ?: throw IOException("SmartLink omitted the connection handle.")
+            fields["handle"]?.takeIf(::validWanHandle)
+                ?: throw IOException("SmartLink returned a missing or invalid connection handle.")
         }
     }
 
@@ -238,3 +247,8 @@ internal class SmartLinkBroker(private val input: BufferedSource, private val ou
         val SERIAL = Regex("[A-Za-z0-9-]{1,80}")
     }
 }
+
+// A connect_ready handle can contain a single internal pipe. Keep it intact
+// across broker parsing and WAN validation, excluding whitespace and controls.
+private val wanHandlePattern = Regex("[A-Za-z0-9_.+/=-]+(?:[|][A-Za-z0-9_.+/=-]+)?")
+internal fun validWanHandle(value: String) = value.length in 1..512 && wanHandlePattern.matches(value)

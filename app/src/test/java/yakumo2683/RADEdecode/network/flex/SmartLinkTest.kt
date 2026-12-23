@@ -86,6 +86,20 @@ class SmartLinkTest {
             "application connect serial=123-1 hole_punch_port=0\n", output.readUtf8())
     }
 
+    @Test fun acceptsOpaqueTwoPartHandleButRejectsEmptyPartsAndExtraCommands() {
+        val handle = "realm|" + "x".repeat(61)
+        fun broker(value: String) = SmartLinkBroker(
+            Buffer().writeUtf8("radio connect_ready serial=123-1 handle=$value\n"), Buffer()
+        )
+        assertEquals(handle, broker(handle).connectHandle("123-1"))
+        for (invalid in listOf("", "|second", "first|", "a|b|c", "x".repeat(513))) {
+            assertThrows(IOException::class.java) { broker(invalid).connectHandle("123-1") }
+        }
+        for (invalid in listOf("a|b\nxmit 1", "a|b\rc", "a|b c", "a|b\u0000")) {
+            assertFalse(validWanHandle(invalid))
+        }
+    }
+
     @Test fun noRadiosAndFailuresDoNotLeakBrokerContents() {
         assertTrue(SmartLinkBroker(Buffer().writeUtf8("radio list \n"), Buffer()).radios().isEmpty())
         for (message in listOf("application registration_invalid token=private\n", "truncated response token=private")) {
