@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: LGPL-2.1-only
+package yakumo2683.RADEdecode.network.flex
+
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import yakumo2683.RADEdecode.network.RigController.RigState
+import java.io.IOException
+import java.net.Socket
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+
+internal data class FlexStreams(val rxId: Int, val txId: Int?, val clientHandle: Int, val sliceIndex: Int)
+
+/**
+ * One SmartSDR v3+ session. A standalone client owns its GUI resources. An
+ * attachment only follows an explicitly selected numeric slice, binding to
+ * that station's client ID. It never moves another station's DAX or TX flag.
+ * https://github.com/flexradio/smartsdr-api-docs/wiki
+ */
+internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit = {}) {
+    private val current = MutableStateFlow(RigState(host = socket.inetAddress.hostAddress.orEmpty(), port = socket.port))
+    val state = current.asStateFlow()
+    private val wire = FlexWire(socket, ::onStatus, ::fail)
+    private val observed = MutableStateFlow(FlexStatus())
+    private val operation = Mutex()
+    private val pttEpoch = AtomicLong()
+    private val stopping = AtomicBoolean(false)
+    private val stopped = CompletableDeferred<Unit>()
+    private val socketScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile private var handle = 0
+    @Volatile private var station = 0
+    @Volatile private var slice = -1
+    @Volatile private var channel = 0
+    @Volatile private var created = false
+    @Volatile private var rxStream: Int? = null
+    @Volatile private var txStream: Int? = null
+    @Volatile private var restoreMic = false
+    @Volatile private var legacyTx = false
+    @Volatile private var keyed = false
+    @Volatile private var confirmed = false
+
+    suspend fun start(
+        udpPort: Int,
+        daxChannel: Int = 1,
+        sliceIndex: Int? = null,
+        wanHandle: String? = null,
+        initialHz: Long = 14_236_000L,
+        enableTx: Boolean = false,
+        onWanHandle: (Int) -> Unit = {}
+    ): FlexStreams = withContext(Dispatchers.IO) {
+        require(daxChannel in 1..8 && udpPort in 1..65535)
+        require(sliceIndex == null || sliceIndex in 0..7)
+        require(initialHz > 0)
+        check(handle == 0 && !stopping.get())
+        try {
+            channel = daxChannel
+            handle = wire.open(wanHandle)
+            if (wanHandle != null) onWanHandle(handle)
+            if (sliceIndex == null) wire.command("client gui")
+            optional("client program RADE")
+            if (sliceIndex == null) optional("client station RADE")
+            optional("client set enforce_network_mtu=1 network_mtu=1200")
+            if (wanHandle == null) wire.command("client udpport $udpPort")
+            optional("client set send_reduced_bw_dax=true")
+            if (sliceIndex != null) wire.command("sub client all")
+            wire.command("sub slice all")
+            if (sliceIndex == null) standalone(initialHz) else attach(sliceIndex)
+            wire.command("sub radio all")
+            wire.command("sub tx all")
+            optional("sub stream all")
+            waitFor("Slice $slice must use DAX RX $channel") { it.matchesSlice() }
+            rxStream = createStream("dax_rx", " dax_channel=$channel")
+            optional("audio stream " + rxStream!!.flexHex() + " slice $slice gain 50")
+            if (enableTx) configureTx()
+            check(!stopping.get() && observed.value.matchesSlice()) { "FlexRadio slice changed during setup" }
+            current.update { it.copy(connected = true) }
+            publish(observed.value)
+            FlexStreams(rxStream!!, txStream, handle, slice)
+        } catch (e: Exception) {
+            shutdown()
+            throw e
+        }
+    }
+
+    private suspend fun optional(text: String) {
+        try { wire.command(text) } catch (_: RadioRefusal) {
+            // Older firmware does not understand every preference/subscription.
+        }
+    }
+
+    private suspend fun waitFor(error: String, duration: Long = 2500, test: (FlexStatus) -> Boolean): FlexStatus {
+        return withTimeoutOrNull(duration) { observed.first { stopping.get() || test(it) } }
+            ?.takeUnless { stopping.get() } ?: throw IOException(error)
+    }
+
+    private fun mode(hz: Long) = if (hz < 10_000_000) "DIGL" else "DIGU"
+    private fun mhz(hz: Long) = String.format(Locale.US, "%.6f", hz / 1e6)
+
+    private suspend fun standalone(hz: Long) {
+        station = handle
+        // Use the subscription snapshot, including any slices the radio has
+        // restored to this session. Do not adopt another GUI's active slice.
+        val occupied = wire.command("slice list").split(' ').mapNotNull { it.toIntOrNull() }
+        val existing = waitFor("Missing FlexRadio slice inventory") { status ->
+            occupied.all { status.slices[it]?.owner != null }
+        }.slices.filterValues { it.owner == handle }
+        val restored = existing.entries.firstOrNull { it.value.active } ?: existing.entries.firstOrNull()
+        if (restored == null) {
+            slice = wire.command("slice create freq=" + mhz(hz) + " mode=" + mode(hz))
+                .toIntOrNull() ?: throw IOException("Invalid new slice index")
+            created = true
+        } else slice = restored.key
+        val own = waitFor("No status for own FlexRadio slice") {
+            it.slices[slice]?.let { s -> s.owner == handle && s.hz > 0 } == true
+        }.slices.getValue(slice)
+        check(observed.value.slices.none { (id, s) -> id != slice && s.dax == channel }) {
+            "DAX RX $channel is already in use. Choose another channel."
+        }
+        if (own.mode != mode(own.hz)) wire.command("slice set $slice mode=" + mode(own.hz))
+        if (own.dax != channel) wire.command("slice set $slice dax=$channel")
+    }
+
+    private suspend fun attach(index: Int) {
+        slice = index
+        val snapshot = waitFor("No SmartSDR station on radio slice $index") {
+            it.slices[index]?.owner in it.clients.keys
+        }
+        station = checkNotNull(snapshot.slices[index]?.owner)
+        val clientId = snapshot.clients.getValue(station)
+        val bound = wire.command("client bind client_id=$clientId")
+        check(bound.isEmpty() || bound.flexId() == station) { "SmartSDR station changed while binding" }
+    }
+
+    /** Some firmware supplies only a status, others reply directly with the hex ID. */
+    private suspend fun createStream(type: String, options: String = ""): Int {
+        val cmd = "stream create type=$type$options"
+        val result = try {
+            wire.command(cmd)
+        } catch (e: RadioRefusal) {
+            if (e.code != 0x50000064u) throw e
+            delay(250) // the first WAN UDP registration may still be in flight
+            wire.command(cmd)
+        }
+        val id = result.flexId()?.takeUnless { it == 0 }
+        if (id != null) return id
+        fun FlexStatus.match() = streams.entries.singleOrNull { (_, stream) ->
+            stream.owner == handle && stream.type == type && (type != "dax_rx" || stream.channel == channel)
+        }?.key
+        return checkNotNull(waitFor("Missing $type stream ID") { it.match() != null }.match())
+    }
+
+    private suspend fun configureTx() {
+        val before = waitFor("Missing FlexRadio TX source status") { it.daxSource != null }
+        check(before.interlock !in setOf("TRANSMITTING", "PTT_REQUESTED", "UNKEY_REQUESTED")) {
+            "FlexRadio transmitter is busy"
+        }
+        if (station == handle) {
+            if (before.slices[slice]?.tx != true) wire.command("slice set $slice tx=1")
+            if (before.daxSource == false) {
+                restoreMic = true
+                wire.command("transmit set dax=1")
+            }
+        }
+        waitFor("Select slice $slice for TX and enable DAX TX on SmartSDR") {
+            it.matchesSlice() && it.slices[slice]?.tx == true && it.daxSource == true
+        }
+        val id = createStream("dax_tx")
+        txStream = id
+        // A successful stream create is not a guarantee the radio selected its
+        // audio. Modern firmware reports tx=0 when another stream is selected.
+        // Request this stream explicitly. Only older radios need channel syntax.
+        fun safe() = observed.value.run {
+            matchesSlice() && slices[slice]?.tx == true && daxSource == true &&
+                interlock !in setOf("TRANSMITTING", "PTT_REQUESTED", "UNKEY_REQUESTED") &&
+                streams[id]?.owner?.let { it == handle } != false
+        }
+        try {
+            wire.command("stream set " + id.flexHex() + " tx=1", allowed = ::safe)
+        } catch (rejected: RadioRefusal) {
+            if (rejected.code !in setOf(0x50000016u, 0x5000002cu, 0x5000002du) &&
+                observed.value.streams[id]?.tx != true) throw rejected
+            if (observed.value.streams[id]?.tx != true) {
+                wire.command("dax audio set $channel slice=$slice tx=1", allowed = ::safe)
+                legacyTx = true
+            }
+        }
+        waitFor("FlexRadio did not grant DAX TX on this station") { it.hasTxStream() }
+    }
+
+    private fun FlexStatus.matchesSlice() = slices[slice]?.let {
+        it.owner == station && it.hz > 0 && it.dax == channel
+    } == true
+
+    private fun FlexStatus.hasTxStream(): Boolean {
+        val id = txStream ?: return false
+        val stream = streams[id] ?: return legacyTx
+        return stream.owner == handle && stream.type == "dax_tx" &&
+            (stream.tx == true || (legacyTx && stream.tx == null))
+    }
+
+    private fun FlexStatus.txPathValid(): Boolean {
+        val target = slices[slice] ?: return false
+        return hasTxStream() && matchesSlice() && target.tx && !target.xit &&
+            target.mode in setOf("DIGU", "DIGL", "USB", "LSB") && daxSource == true &&
+            slices.none { (id, s) -> id != slice && s.owner == station && s.tx }
+    }
+
+    private fun FlexStatus.ownTx() =
+        interlock == "TRANSMITTING" && (txOwner == station || txOwner == handle)
+
+    private fun FlexStatus.canKey() =
+        interlock == "READY" && txAllowed != false && txPathValid()
+
+    val txReady: Boolean get() =
+        !stopping.get() && state.value.connected && !keyed && observed.value.canKey()
+
+    private fun publish(status: FlexStatus) {
+        val target = status.slices[slice] ?: return
+        current.update { it.copy(freqHz = target.hz, mode = target.mode, ptt = keyed && status.ownTx()) }
+    }
+
+    private fun onStatus(message: String) {
+        if (stopping.get()) return
+        val old = observed.value
+        val status = old.update(message)
+        observed.value = status
+        if (!state.value.connected || status == old) return
+        val lostStream = listOfNotNull(rxStream, txStream).any { it in old.streams && it !in status.streams }
+        when {
+            !status.matchesSlice() -> fail("FlexRadio slice or DAX assignment changed")
+            lostStream -> fail("FlexRadio removed the DAX stream")
+            station != handle && station !in status.clients -> fail("SmartSDR station disconnected")
+            keyed && !status.txPathValid() -> fail("FlexRadio TX routing changed")
+            confirmed && !status.ownTx() -> fail("FlexRadio stopped transmitting")
+            else -> publish(status)
+        }
+    }
+
+    suspend fun tune(hz: Long): Boolean = withContext(Dispatchers.IO) {
+        operation.withLock {
+            if (hz <= 0 || !state.value.connected || keyed || stopping.get()) return@withLock false
+            fun safe() = !stopping.get() && observed.value.matchesSlice() &&
+                observed.value.interlock !in setOf("TRANSMITTING", "PTT_REQUESTED", "UNKEY_REQUESTED")
+            try {
+                wire.command("slice tune $slice " + mhz(hz), allowed = ::safe)
+                wire.command("slice set $slice mode=" + mode(hz), allowed = ::safe)
+                waitFor("Radio did not confirm frequency and mode") { status ->
+                    status.slices[slice]?.let { it.hz == hz && it.mode == mode(hz) } == true
+                }
+                current.update { it.copy(frequencyError = "") }
+                true
+            } catch (e: IOException) {
+                current.update { it.copy(frequencyError = e.message.orEmpty()) }
+                false
+            }
+        }
+    }
+
+    suspend fun setPtt(on: Boolean): Boolean {
+        val ticket = pttEpoch.incrementAndGet()
+        if (!on) return withContext(Dispatchers.IO + NonCancellable) { operation.withLock { release() } }
+        try {
+            return withContext(Dispatchers.IO) {
+                operation.withLock {
+                    if (!txReady || pttEpoch.get() != ticket) return@withLock false
+                    try {
+                        keyed = true
+                        wire.command("xmit 1", 1800) {
+                            !stopping.get() && pttEpoch.get() == ticket && observed.value.canKey()
+                        }
+                        waitFor("No matching FlexRadio TX confirmation", 1500) { it.ownTx() && it.txPathValid() }
+                        confirmed = !stopping.get() && pttEpoch.get() == ticket && observed.value.ownTx()
+                        confirmed
+                    } catch (_: IOException) {
+                        false
+                    } finally {
+                        if (!confirmed) withContext(NonCancellable) { release() }
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            // withContext can discard a successful key-on while dispatching the
+            // result to a cancelled caller. That caller will never pump audio.
+            withContext(Dispatchers.IO + NonCancellable) {
+                operation.withLock {
+                    if (pttEpoch.get() == ticket) release()
+                }
+            }
+            throw e
+        }
+    }
+
+    private suspend fun release(): Boolean {
+        if (!keyed) return true
+        confirmed = false
+        if (stopping.get()) return false
+        return try {
+            wire.command("xmit 0", 1800)
+            waitFor("No FlexRadio PTT release", 1500) {
+                it.interlock in setOf("READY", "RECEIVE", "NOT_READY", "TIMEOUT", "TX_FAULT")
+            }
+            keyed = false
+            true
+        } catch (_: IOException) {
+            fail("Check the radio immediately. PTT release was not confirmed.")
+            false
+        }
+    }
+
+    private fun fail(reason: String) {
+        if (beginClose()) onLost(reason)
+    }
+
+    private fun beginClose(): Boolean {
+        if (!stopping.compareAndSet(false, true)) return false
+        pttEpoch.incrementAndGet()
+        current.update { it.copy(connected = false, ptt = false) }
+        socketScope.launch {
+            try {
+                val snapshot = observed.value
+                val commands = buildList {
+                    if (keyed) add("xmit 0")
+                    if (snapshot.hasTxStream()) {
+                        if (!legacyTx) add("stream set " + txStream!!.flexHex() + " tx=0")
+                        else if (snapshot.matchesSlice()) add("dax audio set $channel slice=$slice tx=0")
+                    }
+                    if (restoreMic && snapshot.daxSource == true) add("transmit set dax=0")
+                    txStream?.let { add("stream remove " + it.flexHex()) }
+                    rxStream?.let { add("stream remove " + it.flexHex()) }
+                    if (created && snapshot.slices[slice]?.owner == handle) add("slice remove $slice")
+                }
+                wire.close(commands)
+            } finally {
+                stopped.complete(Unit)
+                socketScope.cancel()
+            }
+        }
+        return true
+    }
+
+    fun close() { beginClose() }
+
+    suspend fun shutdown() {
+        close()
+        withContext(NonCancellable) { stopped.await() }
+    }
+}

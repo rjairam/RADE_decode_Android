@@ -1,0 +1,46 @@
+# RADE Flex Preview
+
+This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. It has been tested against a simulated radio. Physical radio operation, firmware differences and live SmartLink login still need verification.
+
+## First connection on the LAN
+
+1. Install the preview on a 64-bit ARM device running Android 8 or later. Its Android package name ends in `.flexdebug`, so it can coexist with the upstream app. The upstream APK in this repository lacks FlexRadio support.
+2. Stop any active receiver. Choose **Rig → FlexRadio → Local network**. Tap **Discover radios** on the radio’s own LAN, or enter its address manually. Discovery listens for UDP broadcasts on 4992. SmartSDR control normally uses TCP 4992. Use the local option only on a trusted LAN or VPN.
+3. Pick a DAX RX channel from 1 to 8. Leave **Slice ID** blank for an independent station. The app requests a GUI slot, uses a slice restored to that station or creates a new slice at 14.236 MHz, and selects the digital sideband. Use an unused DAX channel.
+4. To follow an existing SmartSDR station instead, enter its **numeric slice ID** (0–7) and match its existing DAX RX channel. The numeric ID may differ from the displayed letter. This mode binds to that station. Tuning from RADE changes that slice for both clients.
+5. Leave **Allow transmit** off and tap **Connect**. Wait for **DAX audio received**. On the Receiver tab, tap **Start**. The analog monitor plays the raw slice audio. The normal receiver decodes RADE. FreeDV Reporter follows the slice frequency when enabled.
+6. On the Rig tab, enter a frequency in kHz and tap **Set**. This requests DIGL below 10 MHz and DIGU at or above 10 MHz. Confirm the actual frequency and filter on the radio.
+
+DAX streams pass directly between Android and the radio. You do not need a Windows DAX driver, virtual cable, CAT bridge or microphone coupling. This implementation handles bidirectional DAX **audio**. It does not implement DAX IQ or the full SmartSDR panadapter.
+
+## Transmit checks
+
+Transmit is off by default and the choice resets on disconnect. In receive-only mode RADE never requests a TX stream. To test both directions, disconnect and explicitly allow transmission before reconnecting. On an attached station, select the correct TX slice and enable DAX TX in SmartSDR first. Another DAX client may lose its TX selection when this app claims a stream. Verify your station configuration before switching clients.
+
+Start with a dummy load and low drive. Confirm the permitted frequency, antenna path, digital passband, radio TX timeout and local ability to unkey. Check that the correct slice transmits, audio reaches the radio, the callsign frame completes, and releasing PTT returns it to receive. Try a normal release and a disconnect. Stop testing if any state disagrees. Never rely solely on a network command to unkey a transmitter after a link failure.
+
+The app requires recent DAX RX traffic and radio readiness before requesting PTT. It waits for the matching interlock and TX stream before sending audio. Loss of the selected slice, ownership or transmit stream closes the connection. A three-minute over limit and an audio timeout also close the session. Reconnect manually after a drop. Check the radio directly if a release cannot be confirmed.
+
+## SmartLink
+
+See [SmartLink setup and credentials](flex-smartlink.md). Pair the radio certificate on a trusted LAN before leaving home. Select **Rig → FlexRadio → SmartLink**, sign in, select a registered radio and confirm the certificate fingerprint. A complete TCP/UDP forwarding or UPnP pair is required. There is no NAT hole punching in this preview. SmartLink login and control use TLS. DAX audio uses separate, unencrypted UDP. Credentials stay out of version control. Only the public OAuth identifier can appear in a configured APK.
+
+## Build and verify
+
+Use JDK 21, Android SDK 35 and CMake 3.22.1. The Gradle wrapper resolves the NDK and the native build fetches Oboe. Put your SDK path in `local.properties` or set `ANDROID_HOME`. No SmartLink credentials are required to build, test or use LAN mode.
+
+```sh
+git clone --branch feature/flexradio https://github.com/rjairam/RADE_decode_Android.git
+cd RADE_decode_Android
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+```
+
+The preview APK is `app/build/outputs/apk/debug/app-debug.apk`. For Android instrumentation tests use a dedicated ARM64 emulator and run `./gradlew :app:connectedDebugAndroidTest`. The separate host Hamlib tests need the [patched daemon](../tools/hamlib/README.md). Never commit local properties, app data, signing keys or build outputs.
+
+The protocol tests use synthetic control replies and local TCP/UDP sockets. They cover radio discovery, slice binding, stream ownership, interlock changes, SmartLink registration and endpoint selection, certificate checks, packet handling, and cleanup on failure. Android tests exercise the 24 kHz native receiver, Keystore storage and UI state without a real account.
+
+## Source and licenses
+
+The FlexRadio integration was written for this fork using the [SmartSDR API](https://github.com/flexradio/smartsdr-api-docs/wiki), [stream commands](https://github.com/flexradio/smartsdr-api-docs/wiki/TCPIP-stream), the [SmartLink API Guide](https://www.dxlabsuite.com/commander/SmartLink%20API%20Guide.pdf) and public interoperability references including [nDAX](https://github.com/kc2g-flex-tools/nDAX) and [AetherSDR](https://github.com/aethersdr/AetherSDR). No proprietary SDK or private app source is bundled. FlexRadio and SmartLink are names of their respective owner. This is an independent project.
+
+Changes on 2026-12-22 add the radio transports, Android controls and tests, a separate debug package, and Android platform location providers for Maidenhead lookup in place of the Google Play Services location dependency. Existing third-party notices and attribution remain in the tree. The app source and new integration use [LGPL 2.1](../LICENSE). The combined APK includes [WDSP PureSignal](licenses/WDSP-NOTICE.md) and is distributed under [GPL 2.0 or later](../app/src/main/assets/licenses/GPL-2.0-or-later.txt). The APK includes license text under `assets/licenses/`. Distribute the corresponding source, notices and build instructions with any binary release.

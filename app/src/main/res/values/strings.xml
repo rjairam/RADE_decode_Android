@@ -1,4 +1,5 @@
 <resources>
+    <!-- Modified 2026-12-22 to describe the combined APK license. -->
     <string name="app_name">RADE_decode</string>
 
     <!-- Navigation -->
@@ -175,8 +176,8 @@
     <string name="about_project">Project</string>
     <string name="about_project_value">FreeDV / Codec2</string>
     <string name="header_license">LICENSE</string>
-    <string name="license_title">LGPL-2.1 License</string>
-    <string name="license_description">This application is licensed under the GNU Lesser General Public License v2.1.</string>
+    <string name="license_title">LGPL-2.1 / GPL-2.0+</string>
+    <string name="license_description">The app source uses LGPL 2.1. The combined APK includes WDSP PureSignal and is distributed under GPL 2.0 or later.</string>
     <string name="license_third_party">Third-Party Libraries</string>
     <string name="license_icon_design">App Icon Design</string>
 

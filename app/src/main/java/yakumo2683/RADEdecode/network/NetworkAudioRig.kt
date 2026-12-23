@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
 package yakumo2683.RADEdecode.network
 
 /**
@@ -24,7 +25,7 @@ interface NetworkAudioRig {
      *  [audioRate]; the Icom transport can offer the radio a lower TX rate. */
     val txAudioRate: Int get() = audioRate
 
-    /** Samples per TX pump tick (20 ms at [txAudioRate]). */
+    /** Samples per TX pump tick at [txAudioRate] (typically 20 ms, 16 ms for Flex DAX). */
     val txFrameSamples: Int
 
     /** Depth (ms) of the buffer the RADIO plays our TX frames from, when the

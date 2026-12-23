@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
 import java.util.Properties
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -64,12 +65,25 @@ tasks.configureEach {
     }
 }
 
+// Public OAuth application identifier only. Never inject credentials into BuildConfig.
+val localOptions = Properties().apply {
+    val local = rootProject.file("local.properties")
+    if (local.isFile) local.inputStream().use { load(it) }
+}
+val flexClientId = providers.environmentVariable("RADE_SMARTLINK_CLIENT_ID").orNull
+    ?: localOptions.getProperty("smartlink.clientId", "")
+val flexPasswordRealm = (providers.environmentVariable("RADE_SMARTLINK_PASSWORD_REALM").orNull
+    ?: localOptions.getProperty("smartlink.passwordRealm", "false")).toBoolean() && flexClientId.isNotEmpty()
+require(flexClientId.matches(Regex("[A-Za-z0-9_-]{0,128}"))) { "Invalid SmartLink public client ID" }
+
 android {
     namespace = "yakumo2683.RADEdecode"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "yakumo2683.RADEdecode"
+        buildConfigField("String", "SMARTLINK_CLIENT_ID", "\"$flexClientId\"")
+        buildConfigField("boolean", "SMARTLINK_PASSWORD_REALM", flexPasswordRealm.toString())
         minSdk = 26
         targetSdk = 35
         versionCode = 10637
@@ -102,6 +116,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".flexdebug"
+            versionNameSuffix = "-flex-preview"
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
@@ -170,8 +188,7 @@ dependencies {
     // Network
     implementation(libs.okhttp)
 
-    // Location & Map
-    implementation(libs.play.services.location)
+    // Map
     implementation(libs.osmdroid)
 
     testImplementation(libs.junit)

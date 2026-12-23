@@ -1,4 +1,5 @@
 <resources>
+    <!-- Modified 2026-12-22 to describe the combined APK license. -->
     <string name="app_name">RADE_decode</string>
 
     <!-- 導覽列 -->
@@ -172,8 +173,8 @@
     <string name="about_project">專案</string>
     <string name="about_project_value">FreeDV / Codec2</string>
     <string name="header_license">授權條款</string>
-    <string name="license_title">LGPL-2.1 授權</string>
-    <string name="license_description">本應用程式依據 GNU 較寬鬆通用公共授權條款第 2.1 版授權使用。</string>
+    <string name="license_title">LGPL-2.1 / GPL-2.0+</string>
+    <string name="license_description">應用程式原始碼採用 LGPL 2.1。包含 WDSP PureSignal 的 APK 依 GPL 2.0 或更新版本散布。</string>
     <string name="license_third_party">第三方程式庫</string>
     <string name="license_icon_design">App 圖示設計</string>
 

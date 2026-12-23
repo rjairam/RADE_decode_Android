@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
 package yakumo2683.RADEdecode.service
 
 import android.Manifest
@@ -1064,7 +1065,7 @@ class AudioService : LifecycleService() {
         startNotificationUpdates()
     }
 
-    /** Pull encoded modem audio every 20 ms and ship it to the radio over UDP. */
+    /** Pull encoded modem audio at the selected network frame interval and ship it to the radio over UDP. */
     private fun startNetTxPump(
         bridge: AudioBridge,
         net: yakumo2683.RADEdecode.network.NetworkAudioRig
@@ -1075,14 +1076,9 @@ class AudioService : LifecycleService() {
         netTxPumpJob = lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val frame = ShortArray(n)
-                // Deadline-based pacing. The radio expects a steady 50 frames/sec
-                // (one 20 ms frame). A plain delay(20) sleeps 20 ms PLUS the JNI+UDP
-                // work each loop, so it under-delivers (~45 fps): the radio's audio
-                // buffer starves every ~1-2 s (the reported dropouts) and the modem
-                // sample stream is broken so the far end can't decode. Anchoring each
-                // send to an absolute deadline keeps the long-term rate at exactly
-                // 50 fps regardless of per-loop overhead.
-                val periodNs = n * 1_000_000_000L / net.txAudioRate  // 20 ms
+                // Pace to absolute deadlines to account for JNI and UDP work on
+                // every tick. The frame size is transport-specific (16 ms for DAX).
+                val periodNs = n * 1_000_000_000L / net.txAudioRate
                 // Ring samples (8 kHz modem rate) one network frame consumes, and
                 // the reserve a catch-up must leave so it never reads silence.
                 val ringPerFrame = (n.toLong() * 8000L / net.txAudioRate).toInt().coerceAtLeast(1)

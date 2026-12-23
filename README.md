@@ -1,5 +1,10 @@
 # RADE_decode — FreeDV RADE Digital Voice Transceiver for Android
 
+> **FlexRadio preview · 2026-12-22**
+> This public fork adds a native **Rig → FlexRadio** option for LAN and SmartLink with DAX RX and optional TX. See the [setup and test guide](docs/flexradio.md) and [SmartLink configuration](docs/flex-smartlink.md). The upstream release APK and the older APK at the repository root predate these changes. Build this branch to try them. Hardware and live sign-in verification are pending.
+>
+> The original [upstream project](https://github.com/pepefrog1234/RADE_decode_Android) and its contributors provide the RADE engine and the Android app described below.
+
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-arm64--v8a-blue)
 [![Release](https://img.shields.io/github/v/release/pepefrog1234/RADE_decode_Android)](https://github.com/pepefrog1234/RADE_decode_Android/releases/latest)
@@ -78,6 +83,7 @@ project's C implementation ([rade_c](https://github.com/freedv/rade_c)):
 - TX level controls, with ALC guidance in the UI
 
 **Radio connections** (Rig tab)
+- **[FlexRadio preview](docs/flexradio.md)** supports direct SmartSDR control, LAN discovery, SmartLink, slice tuning and DAX audio. It starts in receive-only mode.
 - **Serial (local):** a USB CAT cable and the bundled **Hamlib 4.7.2** `rigctld`:
   180+ rig models, no PC needed
 - **TCP (rigctld):** a rigctld-compatible server on your network, with a
@@ -159,6 +165,7 @@ what carries the audio and what keys the transmitter in each setup.
 
 | Your setup | Audio | Control and PTT | Mode on the Rig tab |
 |---|---|---|---|
+| FlexRadio running SmartSDR v3+ | DAX over UDP | SmartSDR TCP or SmartLink TLS | [FlexRadio](docs/flexradio.md) |
 | Rig with USB audio and CAT on one cable | USB | Hamlib, over the same cable | [Serial (local)](#serial-local) |
 | USB audio interface plus a CAT cable | USB | Hamlib, over the CAT cable | [Serial (local)](#serial-local) |
 | Interface that keys the rig with RTS, no CAT | USB | RTS line | [Serial (local)](#serial-local) with **RTS PTT** |

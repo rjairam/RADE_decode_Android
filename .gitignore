@@ -30,3 +30,4 @@ app/src/main/cpp/opus/lib/*.bak*
 *.p12
 *.pfx
 /app/src/main/assets/adi-registration.properties
+.kotlin/

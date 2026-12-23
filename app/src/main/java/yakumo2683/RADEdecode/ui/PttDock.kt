@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
 package yakumo2683.RADEdecode.ui
 
 import android.os.SystemClock
@@ -110,7 +111,7 @@ internal fun PttDockContent(
             DockStatus(state, frequencyHz, Modifier.weight(0.4f))
             // One call site for RX and TX: a button that is being held must
             // stay the same button, in the same place, when TX starts.
-            TxButton(
+            if (!state.flexRxOnly) TxButton(
                 isTx = state.isTx,
                 holdMode = state.pttHoldMode,
                 onClick = onToggleTx,

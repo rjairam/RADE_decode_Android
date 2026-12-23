@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
 package yakumo2683.RADEdecode.ui
 
 import android.Manifest
@@ -197,7 +198,9 @@ internal fun TransceiverContent(
                 }
             }
 
-            if (isActive) {
+            if (isActive && state.flexRxOnly) {
+                Text("FlexRadio · Receive only", color = Cyan400)
+            } else if (isActive) {
                 Text(
                     stringResource(when {
                         state.isTx && state.pttHoldMode -> R.string.tx_hint_hold_active
@@ -214,7 +217,7 @@ internal fun TransceiverContent(
         }
 
         // ── TX button — only visible when engine is active ──
-        if (isActive) {
+        if (isActive && !state.flexRxOnly) {
             TxButton(
                 isTx = state.isTx,
                 holdMode = state.pttHoldMode,

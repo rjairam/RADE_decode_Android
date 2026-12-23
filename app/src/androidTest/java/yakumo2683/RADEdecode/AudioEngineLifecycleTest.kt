@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
 package yakumo2683.RADEdecode
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,9 +13,9 @@ import kotlin.concurrent.thread
 /** Headless network RX: no mic, speaker, USB radio or RF transmission needed. */
 @RunWith(AndroidJUnit4::class)
 class AudioEngineLifecycleTest {
-    @Test fun analogMonitorDiscardsBacklogAtBothNetworkRates() {
+    @Test fun analogMonitorDiscardsBacklogAtNetworkRates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        for (rate in listOf(48000, 16000)) {
+        for (rate in listOf(48000, 24000, 16000)) {
             val bridge = AudioBridge(context)
             try {
                 bridge.setRxJavaOutputEnabled(true)

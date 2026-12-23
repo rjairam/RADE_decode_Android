@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to use Android location providers.
 package yakumo2683.RADEdecode.location
 
 import android.Manifest
@@ -6,15 +7,18 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import com.google.android.gms.location.*
+import android.location.LocationManager
+import android.os.Build
+import androidx.core.location.LocationListenerCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.math.floor
 
 /**
  * GPS location tracker with Maidenhead grid square calculation.
- * Uses FusedLocationProviderClient for battery-efficient updates.
+ * Uses Android location providers without a Play Services dependency.
  */
 class LocationTracker(private val context: Context) {
 
@@ -30,8 +34,12 @@ class LocationTracker(private val context: Context) {
     private val _state = MutableStateFlow(LocationState())
     val state: StateFlow<LocationState> = _state.asStateFlow()
 
-    private var fusedClient: FusedLocationProviderClient? = null
-    private var locationCallback: LocationCallback? = null
+    private val manager = context.getSystemService(LocationManager::class.java)
+    private val listener = object : LocationListenerCompat {
+        override fun onLocationChanged(location: Location) {
+            if (_state.value.isTracking) updateLocation(location)
+        }
+    }
 
     fun startTracking() {
         if (_state.value.isTracking) return
@@ -42,38 +50,40 @@ class LocationTracker(private val context: Context) {
 
         _state.value = _state.value.copy(hasPermission = true)
 
-        try {
-            fusedClient = LocationServices.getFusedLocationProviderClient(context)
-
-            val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 30000)
-                .setMinUpdateIntervalMillis(10000)
-                .setMinUpdateDistanceMeters(50f)
-                .build()
-
-            locationCallback = object : LocationCallback() {
-                override fun onLocationResult(result: LocationResult) {
-                    result.lastLocation?.let { updateLocation(it) }
+        val locationManager = manager ?: return
+        val request = LocationRequestCompat.Builder(30_000)
+            .setQuality(LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
+            .setMinUpdateIntervalMillis(10_000)
+            .setMinUpdateDistanceMeters(50f)
+            .build()
+        val providers = buildList {
+            if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+        }
+        // Prefer a single power-efficient provider and allow GPS-only devices.
+        for (provider in providers) {
+            try {
+                if (!locationManager.isProviderEnabled(provider)) continue
+                LocationManagerCompat.requestLocationUpdates(
+                    locationManager, provider, request, listener, Looper.getMainLooper()
+                )
+                _state.value = _state.value.copy(isTracking = true)
+                locationManager.getLastKnownLocation(provider)?.let(::updateLocation)
+                return
+            } catch (_: SecurityException) {
+                if (!hasLocationPermission()) {
+                    _state.value = _state.value.copy(hasPermission = false)
+                    return
                 }
+            } catch (_: IllegalArgumentException) {
+                // A provider can disappear between the availability check and request.
             }
-
-            fusedClient?.requestLocationUpdates(
-                request, locationCallback!!, Looper.getMainLooper()
-            )
-
-            // Get last known location immediately
-            fusedClient?.lastLocation?.addOnSuccessListener { loc ->
-                loc?.let { updateLocation(it) }
-            }
-
-            _state.value = _state.value.copy(isTracking = true)
-        } catch (e: SecurityException) {
-            _state.value = _state.value.copy(hasPermission = false)
         }
     }
 
     fun stopTracking() {
-        locationCallback?.let { fusedClient?.removeLocationUpdates(it) }
-        locationCallback = null
+        manager?.let { LocationManagerCompat.removeUpdates(it, listener) }
         _state.value = _state.value.copy(isTracking = false)
     }
 

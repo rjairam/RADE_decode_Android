@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
 package yakumo2683.RADEdecode.ui
 
 import android.app.Application
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.stateIn
 import yakumo2683.RADEdecode.AudioBridge
 import yakumo2683.RADEdecode.RxOutputTester
 import yakumo2683.RADEdecode.location.LocationTracker
+import yakumo2683.RADEdecode.network.flex.FlexSession
+import yakumo2683.RADEdecode.network.flex.SmartLink
 import yakumo2683.RADEdecode.network.FreeDVReporter
 import yakumo2683.RADEdecode.network.HermesNetworkManager
 import yakumo2683.RADEdecode.network.IcomNetworkManager
@@ -80,7 +83,14 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
     /* ── Rig controller (rigctld TCP) ──────────────────────── */
     private val rigController = RigController()
     private val rigctldProcess = RigctldProcess(application)
-    val rigState: StateFlow<RigController.RigState> = rigController.state
+    internal val flex = FlexSetup(application, viewModelScope)
+    private var flexSession: FlexSession? = null
+    private var flexJob: Job? = null
+    private var flexKeyOwner: FlexSession? = null
+    private val flexRig = MutableStateFlow(RigController.RigState())
+    val rigState = combine(rigController.state, flexRig) { cat, radio ->
+        if (radio.connected) radio else cat
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, rigController.state.value)
 
     /* ── USB serial (for local rigctld via USB Host API) ─── */
     val usbSerialManager = UsbSerialManager(application)
@@ -101,6 +111,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
     data class UiState(
         val isRunning: Boolean = false,    // RX is active
         val leCommActive: Boolean = false, // LE Audio (LC3) communication session active
+        val flexRxOnly: Boolean = false,
         val isTx: Boolean = false,         // TX is active
         /** When the current over began, on the SystemClock.elapsedRealtime()
          *  clock. Only meaningful while [isTx]. */
@@ -220,6 +231,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
             // Enables full-wireless audio when a network rig is up (IC-705
             // Wi-Fi or a Hermes-Lite 2 on the LAN).
             service.networkRig = when {
+                flexSession?.isConnected == true -> flexSession
                 hermesNetwork.isConnected -> hermesNetwork
                 vbanNetwork.isConnected -> vbanNetwork
                 else -> icomNetwork
@@ -238,6 +250,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         override fun onServiceDisconnected(name: ComponentName?) {
             rxRecovery.invalidate()
             ++txRequestId
+            flexJob?.cancel()
             audioService = null
             serviceCollectJob?.cancel()
             _uiState.value = _uiState.value.copy(serviceBound = false, isRunning = false, isTx = false, txSwitching = false)
@@ -271,7 +284,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
      *  ([currentReportFreqHz]), shown next to the TX button of the Stations
      *  and Map tabs. 0 when none is known. */
     val reportFreqHz: StateFlow<Long> =
-        combine(rigController.state, hermesNetwork.state, _manualFreqHz, ::pickReportFreqHz)
+        combine(rigState, hermesNetwork.state, _manualFreqHz, ::pickReportFreqHz)
             .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     /** Result of the last RX-output route test (1 kHz tone), shown in Settings. */
@@ -354,7 +367,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             var lastConnected = false
             var lastFreq = 0L
-            rigController.state.combine(pttReleasePending) { rs, pending -> rs to pending }
+            rigState.combine(pttReleasePending) { rs, pending -> rs to pending }
                 .collect { (rs, unkeyPending) ->
                 _uiState.value = _uiState.value.copy(
                     pttControlError = unkeyPending || rs.error.startsWith("PTT ") || (pttKeyedByApp && !rs.connected)
@@ -473,7 +486,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
 
     /** Dial frequency to report: a connected rig wins, else the manual entry. */
     private fun currentReportFreqHz(): Long =
-        pickReportFreqHz(rigController.state.value, hermesNetwork.state.value, _manualFreqHz.value)
+        pickReportFreqHz(rigState.value, hermesNetwork.state.value, _manualFreqHz.value)
 
     private fun pickReportFreqHz(
         rig: RigController.RigState, hermes: HermesNetworkManager.State, manualHz: Long
@@ -503,9 +516,13 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
      *  audioConnected flag) is what makes Start actually pick the wireless path.
      *  The audioConnected flag is surfaced separately in the UI for status. */
     private fun useNetworkAudio(): Boolean =
-        icomNetwork.isConnected || hermesNetwork.isConnected || vbanNetwork.isConnected
+        flexSession != null || icomNetwork.isConnected || hermesNetwork.isConnected || vbanNetwork.isConnected
 
     fun startReceiving() {
+        if (flexSession != null && (_rigConnecting.value || flexSession?.isConnected != true)) {
+            _uiState.value = _uiState.value.copy(rxRestartError = true)
+            return
+        }
         val session = rxRecovery.snapshot()
         _uiState.value = _uiState.value.copy(
             txStartError = false, txInputError = false, rxRestartError = false, pttStillReceiving = false
@@ -536,6 +553,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
                     attempts++
                 }
                 if (!rxRecovery.isCurrent(session)) return@launch
+                if (flexSession != null && flexSession?.isConnected != true) return@launch
                 val service = audioService ?: error("Audio service did not bind")
                 if (useNetworkAudio()) {
                     service.startNetworkDecoding(
@@ -745,7 +763,9 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         if (!_uiState.value.isRunning || _uiState.value.isTx || pttKeyedByApp) return
         // UDP audio is ready before the local CAT daemon during an Icom reconnect.
         // Sending now skips the key-on branch below and falsely looks like TX.
-        if (_rigConnecting.value || icomLinkLostHandling || icomAutoReconnectJob?.isActive == true ||
+        val flexRadio = flexSession
+        if ((flexRadio != null && (!flexRadio.txReady || audioService?.networkRig !== flexRadio)) ||
+            _rigConnecting.value || icomLinkLostHandling || icomAutoReconnectJob?.isActive == true ||
             (icomNetwork.isConnected && !rigController.isConnected)) {
             Log.w("TransceiverVM", "TX refused: radio connection/PTT is not ready")
             _uiState.value = _uiState.value.copy(txStartError = true)
@@ -763,8 +783,17 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         var audioSetupFailed = false
         var keyOutcome: Deferred<PttKeyOutcome>? = null
         clearAnalogMonitor()
-        // Auto-PTT via rigctld (both paths)
-        if (rigController.isConnected) {
+        if (flexRadio != null) {
+            // Encode while waiting for MOX. The session gates every DAX packet
+            // on a matching interlock acknowledgement for this specific slice.
+            pttKeyedByApp = true
+            flexKeyOwner = flexRadio
+            val keyed = viewModelScope.async(Dispatchers.IO) {
+                if (flexRadio.setPtt(true)) PttKeyOutcome.CONFIRMED else PttKeyOutcome.REFUSED
+            }
+            keyOutcome = keyed
+            pttKeyJob = keyed
+        } else if (rigController.isConnected) {
             pttKeyedByApp = true
             // Preserve the LTE/VPN key-on retries added in v1.6.12. A release
             // cancels this request, and OFF joins the job before unkeying.
@@ -792,7 +821,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         // serial RTS line (classic 4-jack digimode interfaces, Digirig wiring).
         // Assert RTS for the over; released in stopTxAndUnkeyPtt after the
         // audio has drained.
-        if (rigPrefs.getBoolean("rts_ptt_enabled", false) &&
+        if (flexRadio == null && rigPrefs.getBoolean("rts_ptt_enabled", false) &&
             usbSerialManager.state.value.connectedDevice != null
         ) {
             rtsPttKeyed = true
@@ -1069,6 +1098,13 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
             pttUnkeyJob?.cancel()
             pttUnkeyJob = null
             if (!skipTail) delay(pttTailMs())
+            flexKeyOwner?.let { owner ->
+                val released = owner.setPtt(false)
+                flexKeyOwner = null
+                pttKeyedByApp = false
+                pttReleasePending.value = !released
+                return
+            }
             if (hermesNetwork.isConnected && !rigController.isConnected) {
                 // HL2 direct: MOX=0 rides every subsequent C&C frame — no ack
                 // round-trip to lose, so no retry loop is needed.
@@ -1468,7 +1504,84 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { rigController.connect(host, port) }
     }
 
+    fun rigStartFlex() {
+        val config = flex.settings() ?: return
+        if (_rigConnecting.value || flexSession != null || rigController.isConnected || useNetworkAudio() ||
+            _uiState.value.let { it.isRunning || it.isTx || it.txSwitching } || flex.busy || pttKeyedByApp) return
+        val session = FlexSession(config)
+        flexSession = session
+        _rigConnecting.value = true
+        rxRecovery.invalidate()
+        flex.message = ""
+        flexJob = viewModelScope.launch {
+            val monitor = launch {
+                while (isActive) {
+                    flex.streaming = session.audioLinkUp
+                    delay(400)
+                }
+            }
+            try {
+                session.run { state ->
+                    withContext(Dispatchers.Main.immediate) {
+                        if (flexSession === session && !flexRig.value.connected) {
+                            audioService?.networkRig = session
+                            flex.connected(config, session.sliceIndex)
+                            _uiState.value = _uiState.value.copy(flexRxOnly = !config.enableTx)
+                            _rigConnecting.value = false
+                        }
+                        flexRig.value = state
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                flex.message = e.message?.take(220) ?: "FlexRadio connection failed."
+            } finally {
+                monitor.cancel()
+                // The session closes MOX, DAX and TCP even on a cancelled connect.
+                // Stop the old modem too. Never fall back to local TX after loss.
+                withContext(NonCancellable) {
+                    _rigConnecting.value = true
+                    ++txRequestId
+                    rxRecovery.invalidate()
+                    frequencySetJob?.cancel()
+                    pttKeyJob?.cancelAndJoin()
+                    pttKeyJob = null
+                    txStopJob?.join()
+                    val service = audioService
+                    if (service?.networkRig === session) {
+                        if (service.state.value.isTx) withContext(Dispatchers.IO) {
+                            service.stopTransmitting(drainEoo = false, forceFullTeardown = true)
+                        }
+                        service.stopDecoding()
+                        service.networkRig = null
+                    }
+                    if (flexKeyOwner != null) {
+                        flex.message = "FlexRadio disconnected during TX. Check that the radio returned to receive."
+                    }
+                    flexKeyOwner = null
+                    pttKeyedByApp = false
+                    pttReleasePending.value = false
+                    flex.enableTx = false
+                    flex.actualSlice = null
+                    flex.streaming = false
+                    flexRig.value = RigController.RigState()
+                    flexSession = null
+                    flexJob = null
+                    _uiState.value = _uiState.value.copy(flexRxOnly = false, txSwitching = false)
+                    _rigConnecting.value = false
+                }
+            }
+        }
+    }
+
     fun rigDisconnect() {
+        flexJob?.let {
+            _rigConnecting.value = true
+            rxRecovery.invalidate()
+            it.cancel()
+            return
+        }
         cancelIcomCatRecovery()
         frequencySetJob?.cancel()
         ++txRequestId
@@ -2019,6 +2132,12 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
     fun rigSetFreq(hz: Long) {
         if (hz !in 10_000L..1_300_000_000L) return
         frequencySetJob?.cancel()
+        flexSession?.let { session ->
+            if (session.isConnected && !pttKeyedByApp) {
+                frequencySetJob = viewModelScope.launch { session.tune(hz) }
+            }
+            return
+        }
         if (hermesNetwork.isConnected) {
             // HL2 direct: NCO frequency rides the C&C stream; SSB "mode" is
             // implicit in the app's own demodulator (USB passband).
@@ -2112,6 +2231,8 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     override fun onCleared() {
+        flexJob?.cancel()
+        SmartLink.signOut()
         cancelIcomCatRecovery()
         rxRecovery.invalidate()
         cancelIcomRxResume()

@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
 package yakumo2683.RADEdecode.ui
 
 import androidx.compose.foundation.background
@@ -68,6 +69,8 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
     val hl2State by viewModel.hermesState.collectAsState()
     val vbanState by viewModel.vbanState.collectAsState()
     val connecting by viewModel.rigConnecting.collectAsState()
+    val flex = viewModel.flex
+    val engineActive = state.isRunning || state.isTx || state.txSwitching
     val focusManager = LocalFocusManager.current
 
     // Connection mode: 0 = TCP (remote rigctld), 1 = Serial (local rigctld)
@@ -161,7 +164,8 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
             stringResource(R.string.rig_serial_mode) to 1,
             stringResource(R.string.rig_network_mode) to 2,
             stringResource(R.string.rig_hl2_network_mode) to 3,
-            stringResource(R.string.rig_vban_mode) to 4
+            stringResource(R.string.rig_vban_mode) to 4,
+            "FlexRadio" to 5
         ).chunked(2).forEach { rowModes ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -170,7 +174,13 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
                 rowModes.forEach { (label, idx) ->
                     val selected = connMode == idx
                     Surface(
-                        onClick = { if (!anyRigConnected) connMode = idx },
+                        onClick = {
+                            if (!anyRigConnected && !connecting && !flex.busy) {
+                                connMode = idx
+                                flex.enableTx = false
+                                if (idx == 5) rigPrefs.edit().putInt("conn_mode", idx).apply()
+                            }
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .border(
@@ -633,6 +643,8 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
                             fontFamily = FontFamily.Monospace
                         )
                     }
+                } else if (connMode == 5) {
+                    FlexRigPanel(flex, rigState.connected, connecting, engineActive)
                 } else {
                     // Serial mode — manufacturer + model dropdowns
                     val mfgFilteredModels = remember(selectedMfg) {
@@ -923,6 +935,10 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
                         if (connecting || anyRigConnected) {
                             viewModel.rigDisconnect()
                         } else {
+                            if (connMode == 5) {
+                                viewModel.rigStartFlex()
+                                return@Button
+                            }
                             // Persist settings on connect
                             rigPrefs.edit()
                                 .putInt("conn_mode", connMode)
@@ -999,7 +1015,11 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
                             }
                         }
                     },
-                    enabled = connecting || anyRigConnected || connMode == 0 || connMode == 2 || connMode == 3 || connMode == 4 || usbState.devices.isNotEmpty(),
+                    enabled = connecting || anyRigConnected || when (connMode) {
+                        5 -> !flex.busy && !engineActive && flex.settings() != null
+                        1 -> usbState.devices.isNotEmpty()
+                        else -> true
+                    },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -1037,7 +1057,7 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
                     }
                 }
 
-                if (rigState.error.isNotEmpty()) {
+                if (rigState.error.isNotEmpty() && connMode != 5) {
                     Text(rigState.error, color = Red400, fontSize = 12.sp)
                 }
                 if (usbState.error.isNotEmpty() && connMode == 1) {
@@ -1240,6 +1260,8 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
         }
 
         // ── S-Meter ──
+        // Flex DAX carries audio. No RF meter subscription is requested.
+        if (connMode == 5) return@Column
         SectionLabel(stringResource(R.string.header_s_meter))
 
         Surface(

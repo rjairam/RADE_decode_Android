@@ -1,3 +1,4 @@
+// Modified 2026-12-22 for RADE Flex Preview to clarify combined licensing and source access.
 package yakumo2683.RADEdecode.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -931,9 +932,13 @@ fun SettingsScreen(viewModel: TransceiverViewModel = viewModel()) {
                 LicenseRow("OkHttp", "Square", "Apache 2.0")
                 LicenseRow("Jetpack Compose", "Google", "Apache 2.0")
                 LicenseRow("AndroidX Libraries", "Google", "Apache 2.0")
-                LicenseRow("Play Services Location", "Google", "Proprietary")
+                LicenseRow("WDSP PureSignal", "Warren Pratt / John Melton", "GPL-2.0+")
+                LicenseRow("osmdroid", "osmdroid contributors", "Apache 2.0")
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 val uriHandler = LocalUriHandler.current
+                TextButton(onClick = {
+                    uriHandler.openUri("https://github.com/rjairam/RADE_decode_Android/tree/feature/flexradio")
+                }) { Text("RADE Flex Preview · Source and licenses") }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
