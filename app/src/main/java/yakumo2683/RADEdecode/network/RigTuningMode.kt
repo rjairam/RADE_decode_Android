@@ -1,4 +1,14 @@
+// Modified 2026-12-22 for RADE V2 and selectable digital sidebands.
 package yakumo2683.RADEdecode.network
+
+internal enum class DigitalMode {
+    DIGL, DIGU;
+
+    companion object {
+        fun automatic(hz: Long, radeV2: Boolean): DigitalMode =
+            if (radeV2 || hz >= 10_000_000L) DIGU else DIGL
+    }
+}
 
 /**
  * Manufacturers whose rigs are given plain LSB/USB instead of PKTLSB/PKTUSB.
@@ -12,12 +22,12 @@ package yakumo2683.RADEdecode.network
 private val SIDEBAND_ONLY_MANUFACTURERS = setOf("Xiegu", "Alinco", "Drake", "AOR", "JRC", "QRP Labs")
 
 /**
- * The mode the app sets after it has tuned the rig to [hz]: lower sideband
- * below 10 MHz, upper sideband above, as a data mode where the rig has one.
+ * RADE V2 defaults to upper sideband on every band. V1 uses lower sideband
+ * below 10 MHz. Use a data mode where the rig has one.
  *
  * @param manufacturer the manufacturer the selected rig model is listed under
  */
-internal fun rigModeAfterTuning(hz: Long, manufacturer: String): String {
-    val sideband = if (hz < 10_000_000L) "LSB" else "USB"
+internal fun rigModeAfterTuning(hz: Long, manufacturer: String, radeV2: Boolean = false): String {
+    val sideband = if (DigitalMode.automatic(hz, radeV2) == DigitalMode.DIGL) "LSB" else "USB"
     return if (manufacturer in SIDEBAND_ONLY_MANUFACTURERS) sideband else "PKT$sideband"
 }

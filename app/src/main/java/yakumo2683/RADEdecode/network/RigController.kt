@@ -1,3 +1,4 @@
+// Modified 2026-12-22 to track mode failures separately from dial confirmations.
 package yakumo2683.RADEdecode.network
 
 import android.util.Log
@@ -61,7 +62,8 @@ class RigController internal constructor(
         val ptt: Boolean = false,
         val sMeter: Int = 0,       // dB relative to S9 (e.g. -54 = S0, 0 = S9, +20 = S9+20)
         val rfPower: Float = 0f,   // watts
-        val error: String = ""
+        val error: String = "",
+        val modeError: String = ""
     )
 
     private val _state = MutableStateFlow(RigState())

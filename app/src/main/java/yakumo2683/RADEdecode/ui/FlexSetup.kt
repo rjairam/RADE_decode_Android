@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import yakumo2683.RADEdecode.BuildConfig
+import yakumo2683.RADEdecode.network.DigitalMode
 import yakumo2683.RADEdecode.network.flex.*
 
 /** Screen state owned by the ViewModel. No password, token or callback URL in saved state. */
@@ -30,6 +31,8 @@ internal class FlexSetup(private val app: Application, private val scope: Corout
     var signedIn by mutableStateOf(false)
     var savedLogin by mutableStateOf(false)
     var actualSlice by mutableStateOf<Int?>(null)
+    // A manual choice belongs to the current waveform and connection only.
+    var manualMode by mutableStateOf<DigitalMode?>(null)
     var streaming by mutableStateOf(false)
     private var task: Job? = null
 

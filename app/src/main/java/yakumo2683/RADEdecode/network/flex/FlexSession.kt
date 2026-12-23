@@ -2,6 +2,7 @@
 package yakumo2683.RADEdecode.network.flex
 
 import kotlinx.coroutines.*
+import yakumo2683.RADEdecode.network.DigitalMode
 import yakumo2683.RADEdecode.network.NetworkAudioRig
 import yakumo2683.RADEdecode.network.RigController.RigState
 import java.io.IOException
@@ -18,7 +19,8 @@ internal data class FlexSettings(
     val enableTx: Boolean = false,
     val smartLinkSerial: String? = null,
     val certificateSha256: String = "",
-    val initialHz: Long = 14_236_000L
+    val initialHz: Long = 14_236_000L,
+    val radeV2: Boolean = false
 ) {
     init {
         require(port in 1..65535 && daxChannel in 1..8)
@@ -43,6 +45,7 @@ internal class FlexSession(
     override val txFrameSamples = FlexDax.TX_FRAME_SAMPLES
     override val isConnected get() = control != null && !failure.isCompleted
     override val audioLinkUp get() = audio?.audioLinkUp == true
+    val standalone get() = config.sliceIndex == null
     val txReady get() = isConnected && audioLinkUp && canTransmit && keyedAt == null && control?.txReady == true
     override var onAudioPcm: ((ShortArray) -> Unit)?
         get() = audio?.onAudioPcm
@@ -56,7 +59,7 @@ internal class FlexSession(
             if (remote == null) socket.connect(InetSocketAddress(config.host, config.port), 5000)
             val udpPeer = InetSocketAddress(socket.inetAddress, remote?.udpPort ?: lanUdpPort)
             DatagramSocket().use { udp ->
-                val client = FlexControl(socket) { failure.complete(it) }
+                val client = FlexControl(socket, config.radeV2) { failure.complete(it) }
                 val dax = FlexDax(udp, udpPeer, remote != null) { failure.complete(it) }
                 try {
                     val streams = client.start(
@@ -99,7 +102,11 @@ internal class FlexSession(
         }
     }
 
-    suspend fun tune(hz: Long): Boolean = keyedAt == null && control?.tune(hz) == true
+    suspend fun tune(hz: Long, mode: DigitalMode = DigitalMode.automatic(hz, config.radeV2)): Boolean =
+        keyedAt == null && control?.tune(hz, mode) == true
+
+    suspend fun setMode(mode: DigitalMode): Boolean =
+        keyedAt == null && control?.setMode(mode) == true
 
     suspend fun setPtt(on: Boolean): Boolean {
         val client = control ?: return false

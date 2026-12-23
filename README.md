@@ -175,12 +175,17 @@ what carries the audio and what keys the transmitter in each setup.
 | Hermes-Lite 2 | Network (I/Q) | Network | [HL2 (LAN)](#hl2-lan) |
 | Thetis and Voicemeeter on a PC | VBAN over Wi-Fi | Thetis CAT server, or VOX | [Thetis (VBAN)](#thetis-vban) |
 
-Once a rig is connected you get a live frequency readout, the mode, an S-meter,
-and a frequency box. Enter a frequency in kHz and tap **SET**: the app tunes the
-rig and selects the sideband and data mode (LSB/PKTLSB below 10 MHz, USB/PKTUSB
-above; plain USB/LSB for rigs without data modes). With no rig connected, **SET**
+Enter a frequency in kHz and tap **SET** to tune the connected rig. RADE V1
+defaults to lower sideband below 10 MHz and upper sideband at or above 10 MHz.
+RADE V2 defaults to upper sideband on every band. CAT uses the rig’s data
+mode where available. With no rig connected, **SET**
 keeps the value as your manual frequency, and that is what FreeDV Reporter shows
 for your station.
+
+On FlexRadio, use **Rig → Mode → DIGL** or **DIGU** to switch sidebands without
+moving the dial. The setting applies to subsequent frequency changes and station
+taps. Select **Auto** to restore the waveform default. Changing the RADE version
+or disconnecting also resets the manual choice.
 
 The CAT daemon inside the app accepts connections from the phone itself only
 (127.0.0.1). Other devices on your network cannot reach it.
@@ -451,7 +456,7 @@ the Rig tab and are described under [Connecting a radio](#connecting-a-radio).
 ## Troubleshooting
 
 - **A signal is visible on the waterfall but never syncs.** Check the sideband
-  (USB above 10 MHz, LSB below), then the input level (−15 to −5 dBFS). Audio
+  (match the other station), then the input level (−15 to −5 dBFS). Audio
   that is too hot or too quiet is the most common cause. Also make sure RADE V2
   is off unless the other station uses V2.
 - **Orange warning "device rejected Unprocessed preset".** The phone insists on

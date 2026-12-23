@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import yakumo2683.RADEdecode.R
+import yakumo2683.RADEdecode.network.DigitalMode
 import yakumo2683.RADEdecode.usb.UsbSerialManager
 import yakumo2683.RADEdecode.ui.theme.*
 
@@ -69,6 +70,7 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
     val hl2State by viewModel.hermesState.collectAsState()
     val vbanState by viewModel.vbanState.collectAsState()
     val connecting by viewModel.rigConnecting.collectAsState()
+    val modeControlsEnabled by viewModel.modeControlsEnabled.collectAsState()
     val flex = viewModel.flex
     val engineActive = state.isRunning || state.isTx || state.txSwitching
     val focusManager = LocalFocusManager.current
@@ -1247,17 +1249,25 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                // Current mode display
-                Text(
-                    text = rigState.mode.ifEmpty { stringResource(R.string.rig_no_mode) },
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = if (rigState.connected) Cyan400 else OnSurfaceDim,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-
+                if (connMode == 5 && rigState.connected) {
+                    FlexModeSelector(
+                        actual = rigState.mode, manual = flex.manualMode, radeV2 = state.radeV2Mode,
+                        enabled = modeControlsEnabled, onSelect = viewModel::setFlexMode
+                    )
+                    if (rigState.modeError.isNotEmpty()) {
+                        Text(rigState.modeError, color = Red400, fontSize = 12.sp)
+                    }
+                } else {
+                    Text(
+                        text = rigState.mode.ifEmpty { stringResource(R.string.rig_no_mode) },
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = if (rigState.connected) Cyan400 else OnSurfaceDim,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
 
@@ -1297,6 +1307,54 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
         }
 
 
+    }
+}
+
+/** Highlight the mode reported by the slice, even when another client changes it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FlexModeSelector(
+    actual: String,
+    manual: DigitalMode?,
+    radeV2: Boolean,
+    enabled: Boolean,
+    onSelect: (DigitalMode?) -> Unit
+) {
+    val current = DigitalMode.entries.firstOrNull { it.name == actual }
+    if (current == null && actual.isNotEmpty()) {
+        Text(actual, color = Cyan400, fontFamily = FontFamily.Monospace)
+    }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        DigitalMode.entries.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = current == mode,
+                onClick = { onSelect(mode) },
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index, DigitalMode.entries.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = Cyan400.copy(alpha = 0.2f), activeContentColor = Cyan400
+                )
+            ) {
+                Text(mode.name, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilterChip(
+            selected = manual == null,
+            enabled = enabled,
+            onClick = { onSelect(null) },
+            label = { Text(stringResource(R.string.rig_sideband_auto)) },
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = Cyan400.copy(alpha = 0.2f), selectedLabelColor = Cyan400
+            )
+        )
+        val hint = when {
+            manual != null -> stringResource(R.string.rig_sideband_manual, manual.name)
+            radeV2 -> stringResource(R.string.rig_sideband_v2)
+            else -> stringResource(R.string.rig_sideband_v1)
+        }
+        Text(hint, modifier = Modifier.weight(1f), fontSize = 12.sp, lineHeight = 16.sp, color = OnSurfaceDim)
     }
 }
 

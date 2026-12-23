@@ -32,6 +32,7 @@ import yakumo2683.RADEdecode.network.IcomNetworkManager
 import yakumo2683.RADEdecode.network.RigController
 import yakumo2683.RADEdecode.network.RigctldProcess
 import yakumo2683.RADEdecode.network.VbanNetworkManager
+import yakumo2683.RADEdecode.network.DigitalMode
 import yakumo2683.RADEdecode.network.rigModeAfterTuning
 import yakumo2683.RADEdecode.service.AudioService
 import yakumo2683.RADEdecode.usb.UsbSerialManager
@@ -627,11 +628,15 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
      * Applies immediately: a running RX restarts on the new waveform.
      */
     fun setRadeV2Mode(enabled: Boolean) {
+        if (_uiState.value.radeV2Mode == enabled || !canChangeModeNow()) return
         prefs.edit().putBoolean("rade_v2_mode", enabled).apply()
         _uiState.value = _uiState.value.copy(radeV2Mode = enabled)
         audioService?.radeV2Mode = enabled
         // qso.freedv.org's Mode column should reflect the selected waveform.
         reporter.modeString = if (enabled) "RADEV2" else "RADEV1"
+        flex.manualMode = null
+        // Joining a shared SmartSDR slice never changes its mode implicitly.
+        if (flexSession?.standalone == true) setFlexMode(null)
         if (_uiState.value.isRunning && !_uiState.value.isTx) {
             stopReceiving()
             startReceiving()
@@ -1510,7 +1515,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         if (_rigConnecting.value || flexSession != null || rigController.isConnected || useNetworkAudio() ||
             _uiState.value.let { it.isRunning || it.isTx || it.txSwitching } || flex.busy || pttKeyedByApp) return
         val initialHz = _manualFreqHz.value.takeIf { it in 10_000L..1_300_000_000L } ?: config.initialHz
-        val session = FlexSession(config.copy(initialHz = initialHz))
+        val session = FlexSession(config.copy(initialHz = initialHz, radeV2 = _uiState.value.radeV2Mode))
         flexSession = session
         _rigConnecting.value = true
         rxRecovery.invalidate()
@@ -1566,6 +1571,7 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
                     pttReleasePending.value = false
                     flex.enableTx = false
                     flex.actualSlice = null
+                    flex.manualMode = null
                     flex.streaming = false
                     flexRig.value = RigController.RigState()
                     flexSession = null
@@ -2130,6 +2136,22 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private var frequencySetJob: Job? = null
+    private val changingDial = MutableStateFlow(false)
+
+    // A mode change uses the same PTT exclusion and cancellation path as tuning.
+    private fun changeDial(block: suspend () -> Unit) {
+        frequencySetJob?.cancel()
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                block()
+            } finally {
+                if (frequencySetJob === coroutineContext.job) changingDial.value = false
+            }
+        }
+        frequencySetJob = job
+        changingDial.value = true
+        job.start()
+    }
 
     internal val stationTuning = combine(
         rigState, hermesState, rigConnecting,
@@ -2138,27 +2160,50 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         stationTuningFor(rig, hermes, connecting, tx || releasing)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StationTuning())
 
-    internal fun tuneStation(hz: Long) {
-        // The connection or PTT can change between drawing the row and a tap.
+    internal val modeControlsEnabled = combine(stationTuning, changingDial) { status, busy ->
+        !busy && !status.connecting && !status.transmitting
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    // Recheck live connection and PTT flags at click time.
+    private fun liveTuning(): StationTuning {
         val ui = _uiState.value
         val activeRig = if (flexSession != null) flexRig.value else rigController.state.value
-        val live = stationTuningFor(
+        return stationTuningFor(
             activeRig, hermesState.value, _rigConnecting.value,
             ui.isTx || ui.txSwitching || audioService?.state?.value?.isTx == true ||
                 pttKeyedByApp || rtsPttKeyed || pttReleasePending.value
         )
-        if (live.canTune(hz)) setDial(hz, allowManual = false)
+    }
+
+    private fun canChangeModeNow(): Boolean {
+        val status = liveTuning()
+        return !changingDial.value && !status.connecting && !status.transmitting
+    }
+
+    /** A null choice restores automatic sideband selection immediately. */
+    internal fun setFlexMode(manual: DigitalMode?) {
+        val session = flexSession ?: return
+        if (!session.isConnected || !canChangeModeNow()) return
+        val hz = flexRig.value.freqHz.takeIf { it > 0 } ?: return
+        val requested = manual ?: DigitalMode.automatic(hz, _uiState.value.radeV2Mode)
+        changeDial {
+            if (session.setMode(requested) && flexSession === session) flex.manualMode = manual
+        }
+    }
+
+    internal fun tuneStation(hz: Long) {
+        if (liveTuning().canTune(hz)) setDial(hz, allowManual = false)
     }
 
     fun rigSetFreq(hz: Long) = setDial(hz, allowManual = true)
 
     private fun setDial(hz: Long, allowManual: Boolean) {
         if (hz !in 10_000L..1_300_000_000L) return
-        frequencySetJob?.cancel()
         flexSession?.let { session ->
             if (session.isConnected && !pttKeyedByApp) {
-                frequencySetJob = viewModelScope.launch {
-                    if (session.tune(hz) && flexSession === session) {
+                val mode = flex.manualMode ?: DigitalMode.automatic(hz, _uiState.value.radeV2Mode)
+                changeDial {
+                    if (session.tune(hz, mode) && flexSession === session) {
                         prefs.edit().putLong("manual_freq_hz", hz).apply()
                         _manualFreqHz.value = hz
                     }
@@ -2182,12 +2227,12 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
             if (reporter.connected.value) reporter.reportFreqChange(hz)
             return
         }
-        frequencySetJob = viewModelScope.launch {
-            if (!rigController.setFreq(hz)) return@launch
+        changeDial {
+            if (!rigController.setFreq(hz)) return@changeDial
             // Auto-pick data mode for the band. RigController.setMode preserves the
             // rig's current filter (queries filter byte via CI-V before switching),
             // so the user's FIL1/FIL2/FIL3 selection stays intact.
-            rigController.setMode(rigModeAfterTuning(hz, rigMfg))
+            rigController.setMode(rigModeAfterTuning(hz, rigMfg, _uiState.value.radeV2Mode))
         }
     }
 

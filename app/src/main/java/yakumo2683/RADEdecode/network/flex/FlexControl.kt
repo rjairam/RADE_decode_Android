@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import yakumo2683.RADEdecode.network.DigitalMode
 import yakumo2683.RADEdecode.network.RigController.RigState
 import java.io.IOException
 import java.net.Socket
@@ -23,7 +24,11 @@ internal data class FlexStreams(val rxId: Int, val txId: Int?, val clientHandle:
  * that station's client ID. It never moves another station's DAX or TX flag.
  * https://github.com/flexradio/smartsdr-api-docs/wiki
  */
-internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit = {}) {
+internal class FlexControl(
+    socket: Socket,
+    private val radeV2: Boolean = false,
+    private val onLost: (String) -> Unit = {}
+) {
     private val current = MutableStateFlow(RigState(host = socket.inetAddress.hostAddress.orEmpty(), port = socket.port))
     val state = current.asStateFlow()
     private val wire = FlexWire(socket, ::onStatus, ::fail)
@@ -100,7 +105,6 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
             ?.takeUnless { stopping.get() } ?: throw IOException(error)
     }
 
-    private fun mode(hz: Long) = if (hz < 10_000_000) "DIGL" else "DIGU"
     private fun mhz(hz: Long) = String.format(Locale.US, "%.6f", hz / 1e6)
 
     private suspend fun standalone(hz: Long) {
@@ -113,7 +117,7 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
         }.slices.filterValues { it.owner == handle }
         val restored = existing.entries.firstOrNull { it.value.active } ?: existing.entries.firstOrNull()
         if (restored == null) {
-            slice = wire.command("slice create freq=" + mhz(hz) + " mode=" + mode(hz))
+            slice = wire.command("slice create freq=" + mhz(hz) + " mode=" + DigitalMode.automatic(hz, radeV2).name)
                 .toIntOrNull() ?: throw IOException("Invalid new slice index")
             created = true
         } else slice = restored.key
@@ -133,11 +137,15 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
             }
         }
         val actual = observed.value.slices[slice] ?: throw IOException("FlexRadio slice disappeared")
-        if (actual.mode != mode(actual.hz))
-            wire.command("slice set $slice mode=" + mode(actual.hz), allowed = ::mayChangeSlice)
+        val initialMode = DigitalMode.automatic(actual.hz, radeV2)
+        if (actual.mode != initialMode.name)
+            wire.command("slice set $slice mode=$initialMode", allowed = ::mayChangeSlice)
         if (observed.value.slices[slice]?.dax != channel)
             wire.command("slice set $slice dax=$channel", allowed = ::mayChangeSlice)
         wire.command("sub slice all")
+        waitFor("Radio did not confirm $initialMode on slice $slice") {
+            it.slices[slice]?.let { s -> s.owner == station && s.mode == initialMode.name } == true
+        }
     }
 
     private fun mayChangeSlice(): Boolean = !stopping.get() &&
@@ -253,7 +261,8 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
         interlock == "READY" && txAllowed != false && txPathValid()
 
     val txReady: Boolean get() =
-        !stopping.get() && state.value.connected && state.value.frequencyError.isEmpty() && !keyed && observed.value.canKey()
+        !stopping.get() && state.value.connected && state.value.frequencyError.isEmpty() &&
+            state.value.modeError.isEmpty() && !keyed && observed.value.canKey()
 
     private fun publish(status: FlexStatus) {
         val target = status.slices[slice] ?: return
@@ -277,19 +286,45 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
         }
     }
 
-    suspend fun tune(hz: Long): Boolean = withContext(Dispatchers.IO) {
+    /** The radio can acknowledge a mode change without sending a status echo. */
+    private suspend fun applyMode(mode: DigitalMode, expectedHz: Long? = null) {
+        if (observed.value.slices[slice]?.mode != mode.name) {
+            wire.command("slice set $slice mode=$mode") { mayChangeSlice() && observed.value.matchesSlice() }
+            wire.command("sub slice all")
+        }
+        waitFor("Radio did not confirm $mode on slice $slice") { status ->
+            status.matchesSlice() && status.slices[slice]?.let {
+                it.mode == mode.name && (expectedHz == null || it.hz == expectedHz)
+            } == true
+        }
+    }
+
+    /** Manual sideband changes must never retune the dial or change DAX routing. */
+    suspend fun setMode(mode: DigitalMode): Boolean = withContext(Dispatchers.IO) {
+        operation.withLock {
+            if (!state.value.connected || keyed || stopping.get()) return@withLock false
+            try {
+                if (!mayChangeSlice()) throw IOException("Radio is busy. Try switching mode again in receive.")
+                applyMode(mode)
+                // A mode-only acknowledgement does not resolve a failed frequency request.
+                current.update { it.copy(modeError = "") }
+                true
+            } catch (e: IOException) {
+                current.update { it.copy(modeError = describeTuneFailure(e)) }
+                false
+            }
+        }
+    }
+
+    suspend fun tune(
+        hz: Long, mode: DigitalMode = DigitalMode.automatic(hz, radeV2)
+    ): Boolean = withContext(Dispatchers.IO) {
         operation.withLock {
             if (hz <= 0 || !state.value.connected || keyed || stopping.get()) return@withLock false
             try {
                 tuneFrequency(hz)
-                if (observed.value.slices[slice]?.mode != mode(hz)) {
-                    wire.command("slice set $slice mode=" + mode(hz), allowed = ::mayChangeSlice)
-                    wire.command("sub slice all")
-                }
-                waitFor("Radio did not confirm frequency and mode") { status ->
-                    status.slices[slice]?.let { it.hz == hz && it.mode == mode(hz) } == true
-                }
-                current.update { it.copy(frequencyError = "") }
+                applyMode(mode, expectedHz = hz)
+                current.update { it.copy(frequencyError = "", modeError = "") }
                 true
             } catch (e: IOException) {
                 current.update { it.copy(frequencyError = describeTuneFailure(e)) }

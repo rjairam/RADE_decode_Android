@@ -5,6 +5,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
+import yakumo2683.RADEdecode.network.DigitalMode
 import java.nio.ByteBuffer
 
 class FlexControlTest {
@@ -55,6 +56,50 @@ class FlexControlTest {
         }
     }
 
+    @Test fun v2RestoresLowBandInDiguAndAllowsManualChangesWithoutRetuning() = runBlocking<Unit> {
+        FakeFlexRadio(restoreRadio = true).use { radio ->
+            val ctl = FlexControl(radio.connect(), radeV2 = true)
+            ctl.start(51234, initialHz = 7_177_125)
+            assertEquals("DIGU", ctl.state.value.mode)
+            val before = radio.commands.size
+            for (mode in listOf(DigitalMode.DIGL, DigitalMode.DIGU)) {
+                assertTrue(ctl.setMode(mode))
+                withTimeout(1000) { ctl.state.first { it.mode == mode.name } }
+                assertEquals(7_177_125L, ctl.state.value.freqHz)
+            }
+            assertEquals(listOf("slice set 2 mode=DIGL", "sub slice all", "slice set 2 mode=DIGU", "sub slice all"),
+                radio.commands.drop(before).filterNot { it == "ping" })
+            assertTrue(ctl.tune(7_180_000))
+            assertEquals("DIGU", ctl.state.value.mode)
+            assertTrue(ctl.tune(14_236_000, DigitalMode.DIGL))
+            assertEquals("DIGL", ctl.state.value.mode)
+            ctl.shutdown()
+        }
+    }
+
+    @Test fun v2RequestsDiguWhenCreatingANewLowBandSlice() = runBlocking<Unit> {
+        FakeFlexRadio().use { radio ->
+            val ctl = FlexControl(radio.connect(), radeV2 = true)
+            ctl.start(51234, initialHz = 3_625_000)
+            assertTrue("slice create freq=3.625000 mode=DIGU" in radio.commands)
+            assertEquals("DIGU", ctl.state.value.mode)
+            ctl.shutdown()
+        }
+    }
+
+    @Test fun attachmentOnlyChangesModeOnExplicitRequest() = runBlocking<Unit> {
+        FakeFlexRadio(attach = true, restoreRadio = true).use { radio ->
+            val ctl = FlexControl(radio.connect(), radeV2 = true)
+            ctl.start(51234, sliceIndex = 2)
+            assertEquals("USB", ctl.state.value.mode)
+            assertTrue(radio.commands.none { it.startsWith("slice ") })
+            assertTrue(ctl.setMode(DigitalMode.DIGU))
+            assertEquals("DIGU", ctl.state.value.mode)
+            assertEquals(listOf("slice set 2 mode=DIGU"), radio.commands.filter { it.startsWith("slice ") })
+            ctl.shutdown()
+        }
+    }
+
     @Test fun wanValidatesFirstAndCanTakeStreamIdsFromStatus() = runBlocking<Unit> {
         FakeFlexRadio(wan = true, sendStreamIds = false).use { radio ->
             val ctl = FlexControl(radio.connect())
@@ -72,6 +117,8 @@ class FlexControlTest {
             assertTrue(ctl.state.value.ptt)
             assertFalse(ctl.txReady)
             assertFalse(ctl.tune(7_177_000))
+            assertFalse(ctl.setMode(DigitalMode.DIGL))
+            assertTrue(radio.commands.none { it == "slice set 2 mode=DIGL" })
             assertTrue(ctl.setPtt(false))
             assertFalse(ctl.state.value.ptt)
             assertTrue(ctl.txReady)
@@ -129,6 +176,7 @@ class FlexControlTest {
             withTimeout(1000) { lost.await() }
             assertFalse(ctl.setPtt(true))
             assertFalse(ctl.tune(7_177_000))
+            assertFalse(ctl.setMode(DigitalMode.DIGL))
             ctl.shutdown()
             assertTrue(radio.commands.none { it.startsWith("xmit") || it.startsWith("slice ") })
         }
@@ -178,6 +226,9 @@ class FlexControlTest {
             radio.send("S0|slice 2 mode=USB")
             withTimeout(1000) { ctl.state.first { it.mode == "USB" } }
             assertFalse(ctl.setPtt(true))
+            assertFalse(ctl.setMode(DigitalMode.DIGU))
+            assertTrue(ctl.state.value.modeError.isNotBlank())
+            assertTrue(radio.commands.none { it.startsWith("slice set 2 mode=") })
             ctl.shutdown()
             assertTrue(radio.commands.none { it.startsWith("xmit") })
         }

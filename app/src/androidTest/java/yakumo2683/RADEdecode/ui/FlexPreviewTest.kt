@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,6 +16,8 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import yakumo2683.RADEdecode.BuildConfig
+import yakumo2683.RADEdecode.R
+import yakumo2683.RADEdecode.network.DigitalMode
 import yakumo2683.RADEdecode.network.flex.SmartLinkStore
 import java.io.File
 import java.util.UUID
@@ -22,6 +25,32 @@ import java.util.UUID
 class FlexPreviewTest {
     @get:Rule val compose = createComposeRule()
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+
+    @Test fun sidebandButtonsFollowOnlyConfirmedModeAndOfferAuto() {
+        val actual = mutableStateOf("DIGL")
+        val enabled = mutableStateOf(true)
+        val taps = mutableListOf<DigitalMode?>()
+        compose.setContent {
+            MaterialTheme {
+                Column {
+                    FlexModeSelector(actual.value, null, true, enabled.value) { taps.add(it) }
+                }
+            }
+        }
+        compose.onNodeWithText("DIGL").assertIsSelected()
+        compose.onNodeWithText("DIGU").performClick().assertIsNotSelected()
+        compose.runOnIdle { actual.value = "DIGU" }
+        compose.onNodeWithText("DIGU").assertIsSelected()
+        compose.onNodeWithText("DIGL").performClick()
+        compose.onNodeWithText(app.getString(R.string.rig_sideband_auto)).performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(DigitalMode.DIGU, DigitalMode.DIGL, null), taps)
+            enabled.value = false
+        }
+        compose.onNodeWithText("DIGL").assertIsNotEnabled()
+        compose.onNodeWithText("DIGU").assertIsNotEnabled()
+        compose.onNodeWithText(app.getString(R.string.rig_sideband_auto)).assertIsNotEnabled()
+    }
 
     @Test fun localAndRemoteSettingsDoNotShareTransmitConsent() {
         lateinit var setup: FlexSetup

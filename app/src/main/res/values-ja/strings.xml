@@ -244,6 +244,11 @@
     <string name="btn_set">設定</string>
     <string name="header_mode">モード</string>
     <string name="rig_no_mode">---</string>
+    <!-- Digital sideband controls added 2026-12-22 for RADE Flex Preview. -->
+    <string name="rig_sideband_auto">自動</string>
+    <string name="rig_sideband_manual">選局時も %1$s を維持します。</string>
+    <string name="rig_sideband_v1">RADE V1 は 10 MHz 未満で DIGL、それ以外で DIGU を使用します。</string>
+    <string name="rig_sideband_v2">RADE V2 は全バンドで DIGU を使用します。</string>
     <string name="header_s_meter">Sメーター</string>
     <string name="rig_freq_display_empty">-----.-- kHz</string>
 

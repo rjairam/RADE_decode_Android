@@ -243,6 +243,11 @@
     <string name="btn_set">设置</string>
     <string name="header_mode">模式</string>
     <string name="rig_no_mode">---</string>
+    <!-- Digital sideband controls added 2026-12-22 for RADE Flex Preview. -->
+    <string name="rig_sideband_auto">自动</string>
+    <string name="rig_sideband_manual">调谐时保持 %1$s。</string>
+    <string name="rig_sideband_v1">RADE V1 在低于 10 MHz 时使用 DIGL，其余频率使用 DIGU。</string>
+    <string name="rig_sideband_v2">RADE V2 在所有波段使用 DIGU。</string>
     <string name="header_s_meter">S 表</string>
     <string name="rig_freq_display_empty">-----.-- kHz</string>
 

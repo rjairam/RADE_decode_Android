@@ -46,6 +46,7 @@ import yakumo2683.RADEdecode.ui.theme.SurfaceCard
 @Composable
 fun SettingsScreen(viewModel: TransceiverViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val modeControlsEnabled by viewModel.modeControlsEnabled.collectAsState()
     var volume by remember { mutableFloatStateOf(viewModel.getSavedVolume()) }
     var inputGain by remember { mutableFloatStateOf(viewModel.getSavedInputGain()) }
     var txMicGain by remember { mutableFloatStateOf(viewModel.getSavedTxMicGain()) }
@@ -742,6 +743,7 @@ fun SettingsScreen(viewModel: TransceiverViewModel = viewModel()) {
                     )
                     Switch(
                         checked = state.radeV2Mode,
+                        enabled = modeControlsEnabled,
                         onCheckedChange = { viewModel.setRadeV2Mode(it) },
                         colors = SwitchDefaults.colors(checkedTrackColor = Cyan400)
                     )
