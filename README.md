@@ -1,6 +1,6 @@
 # RADE_decode — FreeDV RADE Digital Voice Transceiver for Android
 
-> **[Download RADE Flex Preview 10 for Android](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-preview-10) · 2026-12-22**
+> **[Download RADE Flex 1.0.0 for Android](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-1.0.0) · 2026-12-22**
 >
 > This public fork adds **Rig → FlexRadio** for LAN and SmartLink with DAX receive and optional transmit. The APK at the repository root and the upstream releases predate these changes. See the [setup and test guide](docs/flexradio.md) and [SmartLink configuration](docs/flex-smartlink.md).
 >
@@ -10,8 +10,8 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-arm64--v8a-blue)
-[![Release](https://img.shields.io/github/v/release/pepefrog1234/RADE_decode_Android)](https://github.com/pepefrog1234/RADE_decode_Android/releases/latest)
-![License](https://img.shields.io/badge/license-LGPL--2.1-orange)
+[![Release](https://img.shields.io/github/v/release/rjairam/RADE_decode_Android)](https://github.com/rjairam/RADE_decode_Android/releases/latest)
+![Source](https://img.shields.io/badge/source-LGPL--2.1-orange) ![APK](https://img.shields.io/badge/APK-GPL--2.0%2B-blue)
 
 **English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
@@ -27,8 +27,7 @@ the phone as the SDR host, or Thetis on a PC through VBAN audio. Rig control,
 FreeDV Reporter spotting, a live station list and map, and a reception log are
 built in.
 
-> This page describes **v1.6.37**. What each version changed is in the
-> [release notes](docs/release-notes/).
+> RADE Flex 1.0.0 is based on upstream v1.6.37. See the [fork releases](https://github.com/rjairam/RADE_decode_Android/releases) and [upstream release notes](docs/release-notes/).
 
 ---
 
@@ -139,8 +138,8 @@ project's C implementation ([rade_c](https://github.com/freedv/rade_c)):
 
 ## Installation
 
-1. Download **`app-release.apk`** from the
-   [latest release](https://github.com/pepefrog1234/RADE_decode_Android/releases/latest).
+1. Download the **RADE Flex ARM64 APK** from the
+   [latest release](https://github.com/rjairam/RADE_decode_Android/releases/latest).
 2. Allow installation from this source when Android asks, then install the APK.
 3. The first time you press **START**, grant the microphone permission. Android 12
    and later also asks for *Nearby devices*, which Bluetooth audio needs; it is
@@ -148,18 +147,9 @@ project's C implementation ([rade_c](https://github.com/freedv/rade_c)):
 4. Follow the battery-optimization dialog so that decoding keeps running in the
    background.
 
-The app is not on Google Play; updates are published as GitHub releases.
+**Moving from Preview 10 or the upstream app** — RADE Flex installs separately. You can keep both apps. Settings, recordings, permissions and SmartLink sessions remain with the original app. Sign in again and pair the radio on a trusted LAN. For receive-only use, disable **Allow transmit** separately for LAN and SmartLink before connecting.
 
-**Updating.** Every release since v1.6.21 is signed with the same key, so a newer
-APK installs over the older one and keeps your data. Two cases need an uninstall
-first, and uninstalling deletes the app's recordings, log, and settings:
-
-- moving up from v1.6.20 or earlier, which were debug builds signed with a
-  different key;
-- going back to an older version.
-
-Save the recordings you want to keep before you uninstall. See the
-[signing and backup guide (繁體中文)](docs/signing/README.zh-TW.md).
+**Updating RADE Flex** — Install newer signed RADE Flex releases over this app to keep its data. Read the [build and signature guide](docs/flex-release.md) to verify a download or build from source.
 
 ## Connecting a radio
 
@@ -574,9 +564,10 @@ TX:  microphone (48 kHz)
 ### Building from source
 
 ```bash
-git clone https://github.com/pepefrog1234/RADE_decode_Android.git
+git clone --branch flex-1.0.0 https://github.com/rjairam/RADE_decode_Android.git
 cd RADE_decode_Android
-./gradlew assembleDebug          # debug APK
+./gradlew :app:assembleFlexRelease   # unsigned release for separate signing
+./gradlew assembleDebug          # installable development APK
 ./gradlew testDebugUnitTest      # unit tests
 ```
 
@@ -588,8 +579,7 @@ cd RADE_decode_Android
   needed once). Opus and the RADE modem are vendored in the repository
 - The output is **arm64-v8a only**. Test on a real device or an arm64 emulator
   image
-- `assembleRelease` needs the release signing key and fails without it. See the
-  [signing guide (繁體中文)](docs/signing/README.zh-TW.md)
+- Open the folder containing `settings.gradle.kts` in Android Studio. Choose `debug` for development or `flexRelease` for the [independently signed fork](docs/flex-release.md). The original `release` variant is reserved for upstream.
 
 ### Tests and maintenance
 
@@ -618,7 +608,8 @@ Standing on the shoulders of:
 | [RADE modem](https://github.com/freedv/rade_c) | David Rowe and the FreeDV project | BSD 2-Clause |
 | Opus / FARGAN vocoder | Xiph.Org Foundation | BSD 3-Clause |
 | EOO callsign codec | Codec2 / FreeDV | LGPL 2.1 |
-| [Hamlib](https://hamlib.github.io/) (`rigctld`) | The Hamlib Group | LGPL 2.1+ |
+| [Hamlib](https://hamlib.github.io/) | The Hamlib Group | LGPL 2.1+ |
+| `rigctld` | The Hamlib Group | GPL 2.0+ |
 | [WDSP](https://github.com/g0orx/wdsp) (PureSignal) | Warren Pratt, NR0V; Linux port by John Melton, G0ORX/N6LYT | GPL 2.0+ |
 | [Oboe](https://github.com/google/oboe) | Google | Apache 2.0 |
 | kiss_fft | Mark Borgerding | BSD 3-Clause |

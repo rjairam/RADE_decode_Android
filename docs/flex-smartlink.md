@@ -2,7 +2,7 @@
 
 This experimental implementation connects to a radio already registered to your SmartLink account. It requires a compatible FlexRadio application registration. A SmartLink account alone does not give an app a client ID. Local FlexRadio operation works independently of SmartLink.
 
-The [Preview 10 APK](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-preview-10) supports **Use email and password**. Direct sign-in, radio discovery, remembered login, certificate pairing and DAX reception were checked with a physical radio. Browser sign-in needs a separate callback-enabled registration. **For receive only, turn off Allow transmit before connecting.**
+The [RADE Flex 1.0.0 APK](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-1.0.0) supports **Use email and password**. Preview 10 verified direct sign-in, radio discovery, remembered login, certificate pairing and DAX reception with a physical radio. The stable app has its own storage. Sign in and pair again on your trusted LAN. Browser sign-in needs a separate callback-enabled registration. **For receive only, turn off Allow transmit before connecting.**
 
 ## Provision the application
 

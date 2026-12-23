@@ -1,12 +1,12 @@
-# RADE Flex Preview
+# RADE Flex
 
-This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. [Download Preview 10](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-preview-10) for ARM64 Android devices.
+This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. [Download RADE Flex 1.0.0](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-1.0.0) for ARM64 Android devices.
 
 In a live receive-only test, Preview 10 used a remembered SmartLink login, matched the locally verified radio certificate, opened its own slice at the saved frequency and received 725,120 DAX samples over 30 seconds. A previous LAN test over a VPN confirmed standalone tuning to 14.236 MHz in DIGU. These checks covered one radio. Transmission, RF power changes and interoperability across firmware versions still need live testing.
 
 ## First connection on the LAN
 
-1. Install the preview on a 64-bit ARM device running Android 8 or later. Its Android package name ends in `.flexdebug`, so it can coexist with the upstream app. The upstream APK in this repository lacks FlexRadio support.
+1. Install RADE Flex on a 64-bit ARM device running Android 8 or later. Its package is `io.github.rjairam.radeflex`. It installs alongside RADE Flex Preview and the upstream app with separate settings, permissions, logins and radio certificate pins.
 2. Stop any active receiver. Choose **Rig → FlexRadio → Local network**. Tap **Discover radios** on the radio’s own LAN, or enter its address manually. Discovery listens for UDP broadcasts on 4992. SmartSDR control normally uses TCP 4992. Use the local option only on a trusted LAN or VPN.
 3. Pick a DAX RX channel from 1 to 8. Leave **Slice ID** blank for an independent station. The app requests a GUI slot, uses a slice restored to its own station or creates one, and tunes it to the last saved dial frequency (14.236 MHz by default). You can set that frequency before connecting. Use an unused DAX channel.
 4. To follow an existing SmartSDR station instead, enter its **numeric slice ID** (0–7) and match its existing DAX RX channel. The numeric ID may differ from the displayed letter. This mode binds to that station. Tuning from RADE changes that slice for both clients.
@@ -16,7 +16,7 @@ In a live receive-only test, Preview 10 used a remembered SmartLink login, match
 
 ## Receiver controls
 
-In Preview 8, **Receiver** shows the connected FlexRadio slice’s actual frequency in MHz and its current mode. Tap the frequency, enter kHz and check the MHz preview before tapping **SET**. For example, `14236.125` tunes to 14.236125 MHz. You can enter up to three decimal places in kHz. **Cancel** discards the edit. **OFFSET** shows the decoder’s frequency offset in Hz.
+**Receiver** shows the connected FlexRadio slice’s actual frequency in MHz and its current mode. Tap the frequency, enter kHz and check the MHz preview before tapping **SET**. For example, `14236.125` tunes to 14.236125 MHz. You can enter up to three decimal places in kHz. **Cancel** discards the edit. **OFFSET** shows the decoder’s frequency offset in Hz.
 
 Tap the current mode to choose **DIGL**, **DIGU** or **Auto**. The menu check mark shows the tuning preference. The main display follows the radio’s confirmed mode and frequency, including changes from another client. Both controls work before **Start** and while listening, including with **Allow transmit** off. When attached to another station, these changes affect its shared slice.
 
@@ -48,7 +48,7 @@ Preview 6 verification used read-only status reports on a physical radio. Power 
 
 ## Transmit checks
 
-Starting in Preview 6, **Allow transmit** defaults to on for both Local network and SmartLink, including after upgrading an older preview. RADE remembers your choice separately for each connection type across disconnects and restarts. To change it, disconnect, set the switch and reconnect. Receive-only mode never requests a TX stream.
+**Allow transmit** defaults to on for both Local network and SmartLink. RADE remembers your choice separately for each connection type across disconnects and restarts. To change it, disconnect, set the switch and reconnect. Receive-only mode never requests a TX stream.
 
 With transmission enabled, connecting can select the TX slice and claim DAX TX from another client. Connecting alone does not key the radio. On an attached station, select the correct TX slice and enable DAX TX in SmartSDR first. Verify your station configuration before switching clients.
 
@@ -58,19 +58,19 @@ The app requires recent DAX RX traffic and radio readiness before requesting PTT
 
 ## SmartLink
 
-See [SmartLink setup and credentials](flex-smartlink.md). Pair the radio certificate on a trusted LAN before leaving home. Select **Rig → FlexRadio → SmartLink**, sign in, select a registered radio and confirm the certificate fingerprint. A complete TCP/UDP forwarding or UPnP pair is required. There is no NAT hole punching in this preview. SmartLink login and control use TLS. DAX audio uses separate, unencrypted UDP. Credentials stay out of version control. Only the public OAuth identifier can appear in a configured APK.
+See [SmartLink setup and credentials](flex-smartlink.md). Pair the radio certificate on a trusted LAN before leaving home. Select **Rig → FlexRadio → SmartLink**, sign in, select a registered radio and confirm the certificate fingerprint. A complete TCP/UDP forwarding or UPnP pair is required. There is no NAT hole punching in this version. SmartLink login and control use TLS. DAX audio uses separate, unencrypted UDP. Credentials stay out of version control. Only the public OAuth identifier can appear in a configured APK.
 
 ## Build and verify
 
 Use JDK 21, Android SDK 35 and CMake 3.22.1. The Gradle wrapper resolves the NDK and the native build fetches Oboe. Put your SDK path in `local.properties` or set `ANDROID_HOME`. No SmartLink credentials are required to build, test or use LAN mode.
 
 ```sh
-git clone --branch flex-preview-10 https://github.com/rjairam/RADE_decode_Android.git
+git clone --branch flex-1.0.0 https://github.com/rjairam/RADE_decode_Android.git
 cd RADE_decode_Android
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
-The preview APK is `app/build/outputs/apk/debug/app-debug.apk`. For Android instrumentation tests use a dedicated ARM64 emulator and run `./gradlew :app:connectedDebugAndroidTest`. The separate host Hamlib tests need the [patched daemon](../tools/hamlib/README.md). Never commit local properties, app data, signing keys or build outputs.
+For the non-debug APK, see the [release and signature guide](flex-release.md). The installable development APK is `app/build/outputs/apk/debug/app-debug.apk`. For Android instrumentation tests use a dedicated ARM64 emulator and run `./gradlew :app:connectedDebugAndroidTest`. The separate host Hamlib tests need the [patched daemon](../tools/hamlib/README.md). Never commit local properties, app data, signing keys or build outputs.
 
 The protocol tests use synthetic control replies and local TCP/UDP sockets. They cover radio discovery, slice binding, stream ownership, interlock changes, SmartLink registration and endpoint selection, certificate checks, both IF and Extended Data DAX packets, tuning without an automatic frequency report, silent DAX streams and cleanup on failure. Android tests exercise the 24 kHz native receiver, Keystore storage and UI state without a real account.
 

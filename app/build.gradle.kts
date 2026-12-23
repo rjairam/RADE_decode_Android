@@ -1,4 +1,4 @@
-// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
+// Modified 2026-12-22 for the RADE Flex app and separate fork release identity.
 import java.util.Properties
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -128,6 +128,14 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("flexRelease") {
+            initWith(getByName("release"))
+            // The independent fork uses offline signing. Never use upstream or debug keys.
+            signingConfig = null
+            isDebuggable = false
+            isJniDebuggable = false
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {
@@ -158,6 +166,15 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+    }
+}
+
+// Keep the upstream namespace for JNI while giving the fork its own update track.
+androidComponents.onVariants(androidComponents.selector().withBuildType("flexRelease")) { variant ->
+    variant.applicationId.set("io.github.rjairam.radeflex")
+    variant.outputs.forEach { output ->
+        output.versionCode.set(10000)
+        output.versionName.set("1.0.0")
     }
 }
 

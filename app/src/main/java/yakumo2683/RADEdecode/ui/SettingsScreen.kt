@@ -871,6 +871,10 @@ fun SettingsScreen(viewModel: TransceiverViewModel = viewModel()) {
         }
 
         SectionHeader(stringResource(R.string.header_about))
+        val context = LocalContext.current
+        val appLabel = remember(context) {
+            context.applicationInfo.loadLabel(context.packageManager).toString()
+        }
 
         Surface(
             shape = RoundedCornerShape(12.dp),
@@ -881,7 +885,7 @@ fun SettingsScreen(viewModel: TransceiverViewModel = viewModel()) {
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.about_app_name),
+                    appLabel,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = MaterialTheme.colorScheme.onSurface
@@ -929,7 +933,8 @@ fun SettingsScreen(viewModel: TransceiverViewModel = viewModel()) {
                 LicenseRow("Opus / FARGAN Vocoder", "Xiph.Org", "BSD 3-Clause")
                 LicenseRow("EOO Callsign Codec", "Codec2 / FreeDV", "LGPL-2.1")
                 LicenseRow("kiss_fft", "Mark Borgerding", "BSD 3-Clause")
-                LicenseRow("Hamlib (rigctld)", "The Hamlib Group", "LGPL-2.1+")
+                LicenseRow("Hamlib", "The Hamlib Group", "LGPL-2.1+")
+                LicenseRow("rigctld", "The Hamlib Group", "GPL-2.0+")
                 LicenseRow("Oboe Audio", "Google", "Apache 2.0")
                 LicenseRow("OkHttp", "Square", "Apache 2.0")
                 LicenseRow("Jetpack Compose", "Google", "Apache 2.0")
@@ -939,8 +944,8 @@ fun SettingsScreen(viewModel: TransceiverViewModel = viewModel()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 val uriHandler = LocalUriHandler.current
                 TextButton(onClick = {
-                    uriHandler.openUri("https://github.com/rjairam/RADE_decode_Android/tree/feature/flexradio")
-                }) { Text("RADE Flex Preview · Source and licenses") }
+                    uriHandler.openUri("https://github.com/rjairam/RADE_decode_Android/releases")
+                }) { Text("RADE Flex · Source and licenses") }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
