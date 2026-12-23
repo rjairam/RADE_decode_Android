@@ -309,6 +309,6 @@
     <string name="tx_start_failed">送信を開始できませんでした。無線機との接続と音声デバイスを確認してください。</string>
     <string name="tx_input_failed">マイク音声が途切れたため送信を停止しました。マイクの接続を確認して再試行してください。</string>
     <string name="rx_restart_failed">受信を再開できませんでした。音声デバイスを確認してから「開始」を押してください。</string>
-    <string name="flex_rf_hint_rx">送信前に無線機タブで RF 出力設定を確認してください。</string>
+    <string name="flex_rf_hint_rx">送信前に RF 出力スライダーを調整し、離すと設定が反映されます。</string>
     <string name="flex_rf_hint_tx">スライダーを離すと RF 出力が設定されます。メーターは出力をワットで表示します。</string>
 </resources>

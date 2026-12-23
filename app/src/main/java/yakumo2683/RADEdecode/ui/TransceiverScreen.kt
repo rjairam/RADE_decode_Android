@@ -53,6 +53,7 @@ import yakumo2683.RADEdecode.ui.theme.*
 fun TransceiverScreen(viewModel: TransceiverViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
     val rig by viewModel.rigState.collectAsState()
+    val modeControlsEnabled by viewModel.modeControlsEnabled.collectAsState()
     val context = LocalContext.current
 
     var hasAudioPermission by remember {
@@ -68,7 +69,9 @@ fun TransceiverScreen(viewModel: TransceiverViewModel = viewModel()) {
 
     TransceiverContent(
         state = state,
-        power = rig.flexPower?.takeIf { rig.connected && !state.flexRxOnly },
+        power = rig.flexPower?.takeIf { rig.connected },
+        powerEnabled = if (state.isTx) rig.ptt else modeControlsEnabled,
+        dialHz = rig.freqHz,
         onPowerChange = viewModel::setFlexPower,
         onToggleAnalogMonitor = viewModel::toggleAnalogMonitor,
         onToggleTx = { if (state.isTx) viewModel.switchToRx() else viewModel.switchToTx() },
@@ -97,6 +100,8 @@ internal fun TransceiverContent(
     onStartStop: () -> Unit,
     modifier: Modifier = Modifier,
     power: FlexPower? = null,
+    powerEnabled: Boolean = true,
+    dialHz: Long = 0L,
     onPowerChange: (Int) -> Unit = {}
 ) {
     // Engine is doing something — including the TX→RX hand-over (EOO drain +
@@ -130,7 +135,6 @@ internal fun TransceiverContent(
             // RF metering comes from the radio, independently of the mic level.
             if (state.isTx) {
                 state.txMeters?.let { TxMeterPanel(it) }
-                if (power != null) FlexPowerSlider(power, !state.txSwitching, onPowerChange)
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -138,6 +142,14 @@ internal fun TransceiverContent(
                 ) {
                     InfoCard(stringResource(R.string.label_snr), "${state.snrDb}", stringResource(R.string.unit_db), Modifier.weight(1f))
                     InfoCard(stringResource(R.string.label_freq), String.format("%.1f", state.freqOffsetHz), stringResource(R.string.unit_hz), Modifier.weight(1f))
+                }
+            }
+
+            // Keep drive accessible before Start and above the RX spectrum. A drag
+            // must not carry over to a different frequency or across a PTT change.
+            if (power != null && !state.flexRxOnly) {
+                key(dialHz, state.isTx) {
+                    FlexPowerSlider(power, powerEnabled && !state.txSwitching, onPowerChange)
                 }
             }
 

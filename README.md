@@ -187,10 +187,12 @@ moving the dial. The setting applies to subsequent frequency changes and station
 taps. Select **Auto** to restore the waveform default. Changing the RADE version
 or disconnecting also resets the manual choice.
 
-With **Allow transmit** on, adjust **RF POWER** below the mode selector or under
-the transmit meters. Release the slider to send one change or tap **−** and **+**
-for one percentage point at a time. The radio supplies the current setting and
-limit. The forward power meter shows measured output in watts.
+With **Allow transmit** on, adjust **RF POWER** below **SNR** and **FREQ** on the
+receive screen, even before starting the receiver. The same control appears below
+the Rig mode selector and the transmit meters. Release the slider to send one
+change or tap **−** and **+** for one percentage point at a time. The radio
+supplies the current setting and limit. The forward power meter shows measured
+output in watts.
 
 The CAT daemon inside the app accepts connections from the phone itself only
 (127.0.0.1). Other devices on your network cannot reach it.

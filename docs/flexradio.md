@@ -30,7 +30,9 @@ Preview 5 verification covered meter discovery and UDP headers on a physical rad
 
 ## RF power
 
-With **Allow transmit** on, connect and look below **Rig → Mode** for **RF POWER**. The same control appears under the meters during transmission. Drag to preview a level, then release to send one change. Tap **−** or **+** for a single percentage point. The slider follows the radio’s current [RF power setting](https://github.com/flexradio/smartsdr-api-docs/wiki/TCPIP-transmit#set) and maximum. **FWD POWER** shows measured output in watts. The RF slider leaves tune power and microphone gain alone.
+With **Allow transmit** on, connect and look for **RF POWER** below **SNR** and **FREQ** on the receive screen. Starting in Preview 7, you can set power here before tapping **Start** or while listening, including in power-save mode. The same control appears below **Rig → Mode** and under the transmit meters.
+
+Drag to preview a level, then release to send one change. Tap **−** or **+** for a single percentage point. The slider follows the radio’s current [RF power setting](https://github.com/flexradio/smartsdr-api-docs/wiki/TCPIP-transmit#set) and maximum. **FWD POWER** shows measured output in watts. The RF slider leaves tune power and microphone gain alone.
 
 Connecting and tuning never send a power setting. The radio may recall a different level with a band change. Check the indicated value before PTT. The control requires a valid DAX transmit path and permission from the radio to adjust power. It locks during tuning, while the radio is busy with another transmission, and while a change is pending. During an over, only a transmission started and confirmed by this app permits adjustments. If the radio accepts a change but the new level cannot be verified, new PTT requests are blocked until a successful adjustment or a reconnect.
 

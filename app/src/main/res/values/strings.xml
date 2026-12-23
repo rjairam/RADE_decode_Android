@@ -30,7 +30,7 @@
     <string name="label_forward_power">FWD POWER</string>
     <!-- FlexRadio power control added 2026-12-22. -->
     <string name="flex_rf_power">RF POWER</string>
-    <string name="flex_rf_hint_rx">Check RF power on the Rig tab before transmitting.</string>
+    <string name="flex_rf_hint_rx">Release the slider to set RF power before transmitting.</string>
     <string name="flex_rf_hint_tx">Release the slider to set RF power. The meter shows output in watts.</string>
     <string name="flex_rf_max">Max %1$d%%</string>
     <string name="flex_rf_less">Reduce RF power by one percent</string>

@@ -1,4 +1,4 @@
-// Modified 2026-12-22 to verify FlexRadio TX readouts and PTT layout.
+// Modified 2026-12-22 to verify FlexRadio power controls, TX readouts and PTT layout.
 package yakumo2683.RADEdecode.ui
 
 import androidx.compose.foundation.layout.Box
@@ -49,6 +49,37 @@ class TransceiverLayoutTest {
         compose.runOnIdle { assertEquals(1, txClicks); assertEquals(1, stopClicks) }
     }
 
+    @Test fun flexPowerIsAvailableBeforeStartAndAdjustableInRxWithoutKeyingPtt() {
+        val state = mutableStateOf(TransceiverViewModel.UiState())
+        val power = mutableStateOf<FlexPower?>(null)
+        val requests = mutableListOf<Int>()
+        var pttEvents = 0
+        compose.setContent {
+            MaterialTheme {
+                TransceiverContent(state.value, {}, { pttEvents++ }, { pttEvents++ }, { pttEvents++ }, {},
+                    power = power.value, onPowerChange = { requests.add(it) })
+            }
+        }
+        val slider = compose.onNodeWithTag("flex_power_slider")
+        val ptt = compose.onNodeWithTag("tx_control")
+        slider.assertDoesNotExist()
+        compose.runOnIdle { power.value = FlexPower(35, 70, adjustable = true) }
+        slider.assertIsDisplayed().assertIsEnabled()
+        ptt.assertDoesNotExist()
+        compose.runOnIdle { state.value = state.value.copy(isRunning = true) }
+        ptt.assertIsDisplayed()
+        slider.performScrollTo().assertIsEnabled().performTouchInput { click(center.copy(x = center.x * 1.6f)) }
+        compose.runOnIdle {
+            assertEquals(1, requests.size)
+            assertEquals(0, pttEvents)
+            state.value = state.value.copy(powerSaveMode = true)
+        }
+        slider.assertIsDisplayed().assertIsEnabled()
+        compose.runOnIdle { state.value = state.value.copy(flexRxOnly = true) }
+        slider.assertDoesNotExist()
+        ptt.assertDoesNotExist()
+    }
+
     @Test fun txShowsMeasuredPowerAndSwrAndClearsStaleValues() {
         val state = mutableStateOf(TransceiverViewModel.UiState(isTx = true, txMeters = TxMeters(87.5f, 1.25f)))
         compose.setContent {
@@ -68,15 +99,18 @@ class TransceiverLayoutTest {
         compose.runOnIdle { state.value = state.value.copy(txMeters = TxMeters()) }
         compose.onNodeWithTag("tx_power").assertTextContains("— W")
         compose.onNodeWithTag("tx_swr").assertTextContains("—")
-        compose.onNodeWithTag("flex_power_slider").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        val slider = compose.onNodeWithTag("flex_power_slider")
+        slider.performScrollTo().assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("flex_power_value").assertTextEquals("35%")
         assertEquals(before, compose.onNodeWithTag("tx_control").fetchSemanticsNode().boundsInRoot)
         compose.onNodeWithTag("tx_control").assertIsDisplayed()
         compose.onNodeWithTag("start_stop_control").assertIsDisplayed()
-        compose.runOnIdle { state.value = state.value.copy(isTx = false, isRunning = true) }
+        compose.runOnIdle { state.value = state.value.copy(isTx = false, txSwitching = true) }
+        slider.assertIsNotEnabled()
+        compose.runOnIdle { state.value = state.value.copy(isRunning = true, txSwitching = false) }
         compose.onNodeWithTag("tx_power").assertDoesNotExist()
         compose.onNodeWithTag("tx_swr").assertDoesNotExist()
-        compose.onNodeWithTag("flex_power_slider").assertDoesNotExist()
+        slider.performScrollTo().assertIsDisplayed().assertIsEnabled()
     }
 
     @Test fun holdToTalkStillReleasesAfterTxHeaderReplacesCallsign() {
