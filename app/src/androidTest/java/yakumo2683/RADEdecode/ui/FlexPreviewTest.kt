@@ -154,6 +154,20 @@ class FlexPreviewTest {
             if (BuildConfig.SMARTLINK_PASSWORD_REALM) {
                 compose.onNodeWithText("Sign in").assertIsNotEnabled()
                 compose.onNodeWithText("Password").assertExists()
+                val loginSwitch = compose.onAllNodes(
+                    SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+                )[0]
+                loginSwitch.performScrollTo().assertIsOn().performClick()
+                compose.onNodeWithText("Open browser").assertIsNotEnabled()
+                compose.runOnIdle { assertTrue(setup.clientId.isEmpty()) }
+                compose.onNodeWithText("Public OAuth client ID").performTextInput("example-browser")
+                compose.onNodeWithText("Open browser").assertIsEnabled()
+                loginSwitch.performScrollTo().performClick()
+                compose.runOnIdle {
+                    assertTrue(setup.clientId == BuildConfig.SMARTLINK_CLIENT_ID)
+                    assertEquals("example-browser", setup.browserClientId)
+                }
+                compose.onNodeWithText("Sign in").assertIsNotEnabled()
             } else compose.onNodeWithText("Open browser").assertExists()
             compose.runOnIdle {
                 assertTrue(setup.enableTx)

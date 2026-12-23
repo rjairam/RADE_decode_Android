@@ -30,7 +30,12 @@ internal class FlexSetup(private val app: Application, private val scope: Corout
     var lanRadios by mutableStateOf(listOf<FlexRadio>())
     var remoteRadios by mutableStateOf(listOf<SmartLinkRadio>())
     var serial by mutableStateOf("")
-    var clientId by mutableStateOf(BuildConfig.SMARTLINK_CLIENT_ID)
+    // The password grant and the browser callback can require different registrations.
+    var directLogin by mutableStateOf(BuildConfig.SMARTLINK_PASSWORD_REALM)
+    var browserClientId by mutableStateOf(
+        if (BuildConfig.SMARTLINK_PASSWORD_REALM) "" else BuildConfig.SMARTLINK_CLIENT_ID
+    )
+    val clientId get() = if (directLogin) BuildConfig.SMARTLINK_CLIENT_ID else browserClientId
     var pin by mutableStateOf("")
     var proposedPin by mutableStateOf("")
     var busy by mutableStateOf(false)
@@ -61,7 +66,10 @@ internal class FlexSetup(private val app: Application, private val scope: Corout
 
     suspend fun refreshSavedLogin() {
         val id = clientId
-        savedLogin = withContext(Dispatchers.IO) { SmartLink.hasSavedLogin(id, app) }
+        savedLogin = false
+        if (id.isBlank()) return
+        val available = withContext(Dispatchers.IO) { SmartLink.hasSavedLogin(id, app) }
+        if (id == clientId) savedLogin = available
     }
 
     fun cancel() {
@@ -98,13 +106,14 @@ internal class FlexSetup(private val app: Application, private val scope: Corout
     }
 
     fun browser(rememberLogin: Boolean) = perform {
-        showRadios(SmartLink.listRadios(clientId.trim(), rememberLogin, app) { url ->
+        check(!directLogin && browserClientId.isNotBlank()) { "Enter a client ID registered for browser sign-in." }
+        showRadios(SmartLink.listRadios(browserClientId.trim(), rememberLogin, app) { url ->
             app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         })
     }
 
     fun login(email: String, password: String, rememberLogin: Boolean) = perform {
-        check(BuildConfig.SMARTLINK_PASSWORD_REALM && clientId == BuildConfig.SMARTLINK_CLIENT_ID)
+        check(BuildConfig.SMARTLINK_PASSWORD_REALM && directLogin)
         showRadios(SmartLink.listRadiosWithPassword(clientId.trim(), email.trim(), password, rememberLogin, app))
     }
 

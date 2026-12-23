@@ -8,8 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import yakumo2683.RADEdecode.BuildConfig
 import yakumo2683.RADEdecode.ui.theme.*
@@ -73,27 +71,32 @@ internal fun FlexRigPanel(flex: FlexSetup, connected: Boolean, connecting: Boole
 
 @Composable
 private fun SmartLinkPanel(flex: FlexSetup, editable: Boolean) {
-    LaunchedEffect(flex.clientId) { flex.refreshSavedLogin() }
+    LaunchedEffect(flex.directLogin, flex.clientId) { flex.refreshSavedLogin() }
     if (!flex.signedIn) {
-        var email by remember { mutableStateOf("") }
+        val direct = flex.directLogin
+        var email by remember(direct) { mutableStateOf("") }
         // Never use rememberSaveable or persist these fields across screen changes.
-        var password by remember { mutableStateOf("") }
+        var password by remember(direct) { mutableStateOf("") }
         var rememberLogin by remember { mutableStateOf(false) }
-        var direct by remember { mutableStateOf(BuildConfig.SMARTLINK_PASSWORD_REALM) }
         if (BuildConfig.SMARTLINK_PASSWORD_REALM) {
             Toggle("Use email and password", direct, editable) {
-                direct = it
+                flex.directLogin = it
                 password = ""
-                flex.clientId = BuildConfig.SMARTLINK_CLIENT_ID
+                flex.savedLogin = false
+                flex.message = ""
             }
         }
         if (direct) {
             Hint("Only sign in on a trusted build. Credentials go directly to FlexRadio’s Auth0 service.")
-            FlexField("SmartLink email", email, editable, type = KeyboardType.Email) { email = it }
-            FlexField("Password", password, editable, type = KeyboardType.Password) { password = it }
+            SmartLinkPasswordFields(email, password, editable, { email = it }, { password = it })
         } else {
-            FlexField("Public OAuth client ID", flex.clientId, editable) { flex.clientId = it.trim() }
-            Hint("Browser login requires a registered client with the callback http://127.0.0.1:42193/callback")
+            FlexField("Public OAuth client ID", flex.browserClientId, editable) {
+                if (it.trim() != flex.browserClientId) {
+                    flex.browserClientId = it.trim()
+                    flex.savedLogin = false
+                }
+            }
+            Hint("Enter a FlexRadio client ID registered for browser sign-in with http://127.0.0.1:42193/callback")
         }
         Toggle("Remember login on this device", rememberLogin, editable) { rememberLogin = it }
         Button(onClick = {
@@ -142,8 +145,7 @@ private fun FlexField(
 ) {
     OutlinedTextField(value = value, onValueChange = change, label = { Text(title) },
         enabled = enabled, singleLine = true, modifier = modifier,
-        keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false),
-        visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None)
+        keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false))
 }
 
 @Composable

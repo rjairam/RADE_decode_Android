@@ -118,7 +118,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".flexdebug"
-            versionNameSuffix = "-flex-preview8"
+            versionNameSuffix = "-flex-preview9"
         }
         release {
             signingConfig = signingConfigs.getByName("release")
@@ -164,6 +164,8 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
+    // Android 14+ uses the system credential provider. Older devices use Autofill.
+    implementation("androidx.credentials:credentials:1.5.0")
     implementation(libs.material)
 
     // Compose

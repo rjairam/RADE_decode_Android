@@ -25,6 +25,16 @@ Only enable direct email and password sign-in for a trusted build explicitly aut
 
 An authorized maintainer can opt in with `RADE_SMARTLINK_PASSWORD_REALM=true` or `smartlink.passwordRealm=true` in `local.properties`, alongside the build-time client ID. This option sends the entered credentials directly to the same Auth0 HTTPS token endpoint. Use browser sign-in for social accounts or MFA. The app does not save passwords.
 
+In builds with direct sign-in enabled, the bundled client ID is used only for email and password sign-in. To use the browser, switch off **Use email and password** and enter a public client ID with the exact RADE callback registered. An HTTP 403 callback mismatch requires a registration change by the application maintainer. Changing your account password will not resolve that mismatch.
+
+### Choosing a saved password
+
+With **Use email and password** on, tap **Use saved password**. Preview 9 asks Android’s Credential Manager on Android 14 and later. If Google Password Manager is your selected provider, it can offer matching logins. The provider controls which accounts are available. A password saved for a website or another app may require a manual selection through the keyboard or Autofill. RADE does not claim an association with FlexRadio’s website.
+
+On Android 8–13, or if the system picker cannot offer a matching login, the button requests Android Autofill. You can also tap either field to see suggestions. If nothing appears, check the preferred Autofill service in Android settings.
+
+Choosing a login fills the form. Tap the eye to show or hide the password, then tap **Sign in** to submit. The password is hidden at first, after choosing a login and when leaving the app. RADE clears the form on submission. **Remember login on this device** is a separate option for keeping a SmartLink session.
+
 ### Remembering a login
 
 With **Remember login on this device**, the app saves only an encrypted refresh token for the configured client. The AES-GCM key is held in Android Keystore. The encrypted file is in the app's no-backup directory. Remembered sign-ins require the refresh token grant. **Sign out and forget login** clears this local grant and its key. Browser cookies and the radio's SmartLink account registration remain unchanged.
