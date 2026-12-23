@@ -17,7 +17,8 @@ internal data class FlexSettings(
     val sliceIndex: Int? = null,
     val enableTx: Boolean = false,
     val smartLinkSerial: String? = null,
-    val certificateSha256: String = ""
+    val certificateSha256: String = "",
+    val initialHz: Long = 14_236_000L
 ) {
     init {
         require(port in 1..65535 && daxChannel in 1..8)
@@ -61,7 +62,7 @@ internal class FlexSession(
                     val streams = client.start(
                         udpPort = udp.localPort, daxChannel = config.daxChannel,
                         sliceIndex = config.sliceIndex, wanHandle = remote?.wanHandle,
-                        enableTx = config.enableTx, onWanHandle = dax::registerWan
+                        initialHz = config.initialHz, enableTx = config.enableTx, onWanHandle = dax::registerWan
                     )
                     ensureActive()
                     sliceIndex = streams.sliceIndex
@@ -72,17 +73,14 @@ internal class FlexSession(
                     coroutineScope {
                         launch { client.state.collect { if (it.connected) onState(it) } }
                         launch {
-                            // A DAX receiver may go silent for the entire duration of our over.
-                            var lastAudio = System.nanoTime()
+                            // DAX RX and radio control are independent. A silent receiver
+                            // leaves tuning available but cannot pass the txReady gate.
                             while (isActive) {
                                 delay(500)
                                 val now = System.nanoTime()
                                 val since = keyedAt
-                                if (since != null || audioLinkUp) lastAudio = now
                                 if (since != null && now - since > 180_000_000_000L)
                                     failure.complete("Three-minute transmit limit reached. Check the radio before reconnecting.")
-                                if (now - lastAudio > 12_000_000_000L)
-                                    failure.complete("No DAX audio. Check slice assignment, DAX channel and UDP routing.")
                             }
                         }
                         throw IOException(failure.await())

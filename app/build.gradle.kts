@@ -118,7 +118,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".flexdebug"
-            versionNameSuffix = "-flex-preview"
+            versionNameSuffix = "-flex-preview2"
         }
         release {
             signingConfig = signingConfigs.getByName("release")

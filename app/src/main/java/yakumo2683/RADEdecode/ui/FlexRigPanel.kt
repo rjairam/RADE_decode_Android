@@ -31,7 +31,7 @@ internal fun FlexRigPanel(flex: FlexSetup, connected: Boolean, connecting: Boole
         val slice = flex.actualSlice ?: "…"
         Text("Slice $slice  ·  DAX ${flex.channel}  ·  " +
             if (flex.enableTx) "RX and TX" else "Receive only", color = Cyan400)
-        Text(if (flex.streaming) "DAX audio received" else "Waiting for DAX audio",
+        Text(if (flex.streaming) "DAX audio received" else "Waiting for DAX audio · Tuning is available",
             color = if (flex.streaming) GreenBright else Amber400)
     } else if (!connecting) {
         if (flex.wan) SmartLinkPanel(flex, editable) else {

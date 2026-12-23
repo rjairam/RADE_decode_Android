@@ -1,15 +1,15 @@
 # RADE Flex Preview
 
-This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. It has been tested against a simulated radio. Physical radio operation, firmware differences and live SmartLink login still need verification.
+This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. Preview 2 was tested against a simulated radio and in receive-only mode on a physical radio. The live test used a standalone station and the local network option over a VPN. It confirmed tuning to 14.236 MHz in DIGU and 30 seconds of continuous DAX reception. Live SmartLink sign-in, transmission and interoperability across firmware versions still need verification.
 
 ## First connection on the LAN
 
 1. Install the preview on a 64-bit ARM device running Android 8 or later. Its Android package name ends in `.flexdebug`, so it can coexist with the upstream app. The upstream APK in this repository lacks FlexRadio support.
 2. Stop any active receiver. Choose **Rig → FlexRadio → Local network**. Tap **Discover radios** on the radio’s own LAN, or enter its address manually. Discovery listens for UDP broadcasts on 4992. SmartSDR control normally uses TCP 4992. Use the local option only on a trusted LAN or VPN.
-3. Pick a DAX RX channel from 1 to 8. Leave **Slice ID** blank for an independent station. The app requests a GUI slot, uses a slice restored to that station or creates a new slice at 14.236 MHz, and selects the digital sideband. Use an unused DAX channel.
+3. Pick a DAX RX channel from 1 to 8. Leave **Slice ID** blank for an independent station. The app requests a GUI slot, uses a slice restored to its own station or creates one, and tunes it to the last saved dial frequency (14.236 MHz by default). You can set that frequency before connecting. Use an unused DAX channel.
 4. To follow an existing SmartSDR station instead, enter its **numeric slice ID** (0–7) and match its existing DAX RX channel. The numeric ID may differ from the displayed letter. This mode binds to that station. Tuning from RADE changes that slice for both clients.
 5. Leave **Allow transmit** off and tap **Connect**. Wait for **DAX audio received**. On the Receiver tab, tap **Start**. The analog monitor plays the raw slice audio. The normal receiver decodes RADE. FreeDV Reporter follows the slice frequency when enabled.
-6. On the Rig tab, enter a frequency in kHz and tap **Set**. This requests DIGL below 10 MHz and DIGU at or above 10 MHz. Confirm the actual frequency and filter on the radio.
+6. On the Rig tab, enter a frequency in kHz and tap **Set**. This requests DIGL below 10 MHz and DIGU at or above 10 MHz. For 14.236 MHz, enter `14236`. The app asks the radio for a fresh slice report after tuning, then saves the confirmed frequency. Confirm the filter on the radio.
 
 DAX streams pass directly between Android and the radio. You do not need a Windows DAX driver, virtual cable, CAT bridge or microphone coupling. This implementation handles bidirectional DAX **audio**. It does not implement DAX IQ or the full SmartSDR panadapter.
 
@@ -19,7 +19,7 @@ Transmit is off by default and the choice resets on disconnect. In receive-only 
 
 Start with a dummy load and low drive. Confirm the permitted frequency, antenna path, digital passband, radio TX timeout and local ability to unkey. Check that the correct slice transmits, audio reaches the radio, the callsign frame completes, and releasing PTT returns it to receive. Try a normal release and a disconnect. Stop testing if any state disagrees. Never rely solely on a network command to unkey a transmitter after a link failure.
 
-The app requires recent DAX RX traffic and radio readiness before requesting PTT. It waits for the matching interlock and TX stream before sending audio. Loss of the selected slice, ownership or transmit stream closes the connection. A three-minute over limit and an audio timeout also close the session. Reconnect manually after a drop. Check the radio directly if a release cannot be confirmed.
+The app requires recent DAX RX traffic and radio readiness before requesting PTT. It waits for the matching interlock and TX stream before sending audio. Loss of the selected slice, ownership or transmit stream closes the connection. The app also closes the session after three minutes of continuous transmission. If DAX audio stops arriving while receiving, tuning remains available, and the app blocks new transmit requests until audio returns. Check the DAX assignment and UDP routing if **Waiting for DAX audio** persists. Reconnect manually after a control link drop. Check the radio directly if a release cannot be confirmed.
 
 ## SmartLink
 
@@ -37,7 +37,7 @@ cd RADE_decode_Android
 
 The preview APK is `app/build/outputs/apk/debug/app-debug.apk`. For Android instrumentation tests use a dedicated ARM64 emulator and run `./gradlew :app:connectedDebugAndroidTest`. The separate host Hamlib tests need the [patched daemon](../tools/hamlib/README.md). Never commit local properties, app data, signing keys or build outputs.
 
-The protocol tests use synthetic control replies and local TCP/UDP sockets. They cover radio discovery, slice binding, stream ownership, interlock changes, SmartLink registration and endpoint selection, certificate checks, packet handling, and cleanup on failure. Android tests exercise the 24 kHz native receiver, Keystore storage and UI state without a real account.
+The protocol tests use synthetic control replies and local TCP/UDP sockets. They cover radio discovery, slice binding, stream ownership, interlock changes, SmartLink registration and endpoint selection, certificate checks, both IF and Extended Data DAX packets, tuning without an automatic frequency report, silent DAX streams and cleanup on failure. Android tests exercise the 24 kHz native receiver, Keystore storage and UI state without a real account.
 
 ## Source and licenses
 

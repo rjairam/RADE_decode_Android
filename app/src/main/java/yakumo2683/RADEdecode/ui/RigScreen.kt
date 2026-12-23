@@ -143,6 +143,7 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
     }
 
     fun submitFrequency() {
+        if (connMode == 5 && (connecting || state.isTx || state.txSwitching)) return
         val hz = frequencyEntry.frequencyHz ?: return
         frequencyEntry = frequencyEntry.submitted()
         viewModel.rigSetFreq(hz)
@@ -1207,7 +1208,8 @@ fun RigScreen(viewModel: TransceiverViewModel = viewModel()) {
                         onClick = {
                             submitFrequency()
                         },
-                        enabled = frequencyEntry.frequencyHz != null,
+                        enabled = frequencyEntry.frequencyHz != null &&
+                            (connMode != 5 || (!connecting && !state.isTx && !state.txSwitching)),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Cyan600)
                     ) {

@@ -1508,7 +1508,8 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         val config = flex.settings() ?: return
         if (_rigConnecting.value || flexSession != null || rigController.isConnected || useNetworkAudio() ||
             _uiState.value.let { it.isRunning || it.isTx || it.txSwitching } || flex.busy || pttKeyedByApp) return
-        val session = FlexSession(config)
+        val initialHz = _manualFreqHz.value.takeIf { it in 10_000L..1_300_000_000L } ?: config.initialHz
+        val session = FlexSession(config.copy(initialHz = initialHz))
         flexSession = session
         _rigConnecting.value = true
         rxRecovery.invalidate()
@@ -2134,7 +2135,12 @@ class TransceiverViewModel(application: Application) : AndroidViewModel(applicat
         frequencySetJob?.cancel()
         flexSession?.let { session ->
             if (session.isConnected && !pttKeyedByApp) {
-                frequencySetJob = viewModelScope.launch { session.tune(hz) }
+                frequencySetJob = viewModelScope.launch {
+                    if (session.tune(hz) && flexSession === session) {
+                        prefs.edit().putLong("manual_freq_hz", hz).apply()
+                        _manualFreqHz.value = hz
+                    }
+                }
             }
             return
         }

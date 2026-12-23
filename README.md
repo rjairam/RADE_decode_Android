@@ -1,7 +1,7 @@
 # RADE_decode — FreeDV RADE Digital Voice Transceiver for Android
 
 > **FlexRadio preview · 2026-12-22**
-> This public fork adds a native **Rig → FlexRadio** option for LAN and SmartLink with DAX RX and optional TX. See the [setup and test guide](docs/flexradio.md) and [SmartLink configuration](docs/flex-smartlink.md). The upstream release APK and the older APK at the repository root predate these changes. Build this branch to try them. Hardware and live sign-in verification are pending.
+> This public fork adds a native **Rig → FlexRadio** option for LAN and SmartLink with DAX RX and optional TX. See the [setup and test guide](docs/flexradio.md) and [SmartLink configuration](docs/flex-smartlink.md). The upstream release APK and the older APK at the repository root predate these changes. Build this branch to try them. Preview 2 has been tested on a physical radio for standalone tuning and DAX reception over a VPN. Live SmartLink sign-in and transmit testing are pending.
 >
 > The original [upstream project](https://github.com/pepefrog1234/RADE_decode_Android) and its contributors provide the RADE engine and the Android app described below.
 

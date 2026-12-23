@@ -71,8 +71,8 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
             optional("client set send_reduced_bw_dax=true")
             if (sliceIndex != null) wire.command("sub client all")
             wire.command("sub slice all")
-            if (sliceIndex == null) standalone(initialHz) else attach(sliceIndex)
             wire.command("sub radio all")
+            if (sliceIndex == null) standalone(initialHz) else attach(sliceIndex)
             wire.command("sub tx all")
             optional("sub stream all")
             waitFor("Slice $slice must use DAX RX $channel") { it.matchesSlice() }
@@ -123,8 +123,42 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
         check(observed.value.slices.none { (id, s) -> id != slice && s.dax == channel }) {
             "DAX RX $channel is already in use. Choose another channel."
         }
-        if (own.mode != mode(own.hz)) wire.command("slice set $slice mode=" + mode(own.hz))
-        if (own.dax != channel) wire.command("slice set $slice dax=$channel")
+        // SmartSDR restores the band's previous frequency even after a successful
+        // slice create. Apply the requested dial only to this GUI's own slice.
+        if (own.hz != hz) {
+            try {
+                tuneFrequency(hz)
+            } catch (e: RadioRefusal) {
+                current.update { it.copy(frequencyError = describeTuneFailure(e)) }
+            }
+        }
+        val actual = observed.value.slices[slice] ?: throw IOException("FlexRadio slice disappeared")
+        if (actual.mode != mode(actual.hz))
+            wire.command("slice set $slice mode=" + mode(actual.hz), allowed = ::mayChangeSlice)
+        if (observed.value.slices[slice]?.dax != channel)
+            wire.command("slice set $slice dax=$channel", allowed = ::mayChangeSlice)
+        wire.command("sub slice all")
+    }
+
+    private fun mayChangeSlice(): Boolean = !stopping.get() &&
+        observed.value.slices[slice]?.owner == station &&
+        observed.value.interlock !in setOf("TRANSMITTING", "PTT_REQUESTED", "UNKEY_REQUESTED")
+
+    private fun describeTuneFailure(error: IOException) = when ((error as? RadioRefusal)?.code) {
+        0x50000068u -> "Slice $slice is locked. Unlock it in SmartSDR before tuning."
+        0x5000000cu -> "The requested frequency is outside the radio’s range."
+        0x5000001du -> "The radio has insufficient resources for this frequency."
+        else -> error.message.orEmpty()
+    }
+
+    private suspend fun tuneFrequency(hz: Long) {
+        wire.command("slice tune $slice " + mhz(hz) + " autopan=1", allowed = ::mayChangeSlice)
+        // The originator can get only R|0. Request a fresh snapshot before
+        // choosing a sideband or displaying a successful frequency change.
+        wire.command("sub slice all")
+        waitFor("Radio did not confirm the requested frequency") {
+            it.slices[slice]?.let { s -> s.owner == station && s.hz == hz } == true
+        }
     }
 
     private suspend fun attach(index: Int) {
@@ -219,7 +253,7 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
         interlock == "READY" && txAllowed != false && txPathValid()
 
     val txReady: Boolean get() =
-        !stopping.get() && state.value.connected && !keyed && observed.value.canKey()
+        !stopping.get() && state.value.connected && state.value.frequencyError.isEmpty() && !keyed && observed.value.canKey()
 
     private fun publish(status: FlexStatus) {
         val target = status.slices[slice] ?: return
@@ -246,18 +280,19 @@ internal class FlexControl(socket: Socket, private val onLost: (String) -> Unit 
     suspend fun tune(hz: Long): Boolean = withContext(Dispatchers.IO) {
         operation.withLock {
             if (hz <= 0 || !state.value.connected || keyed || stopping.get()) return@withLock false
-            fun safe() = !stopping.get() && observed.value.matchesSlice() &&
-                observed.value.interlock !in setOf("TRANSMITTING", "PTT_REQUESTED", "UNKEY_REQUESTED")
             try {
-                wire.command("slice tune $slice " + mhz(hz), allowed = ::safe)
-                wire.command("slice set $slice mode=" + mode(hz), allowed = ::safe)
+                tuneFrequency(hz)
+                if (observed.value.slices[slice]?.mode != mode(hz)) {
+                    wire.command("slice set $slice mode=" + mode(hz), allowed = ::mayChangeSlice)
+                    wire.command("sub slice all")
+                }
                 waitFor("Radio did not confirm frequency and mode") { status ->
                     status.slices[slice]?.let { it.hz == hz && it.mode == mode(hz) } == true
                 }
                 current.update { it.copy(frequencyError = "") }
                 true
             } catch (e: IOException) {
-                current.update { it.copy(frequencyError = e.message.orEmpty()) }
+                current.update { it.copy(frequencyError = describeTuneFailure(e)) }
                 false
             }
         }

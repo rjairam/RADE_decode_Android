@@ -45,6 +45,21 @@ class FlexDaxTest {
         assertArrayEquals(shortArrayOf(-8192, 32767, -32768, 0), decoded.samples)
     }
 
+    @Test fun extendedDataDaxMatchesRadioAndExcludesOtherVitaClasses() {
+        // 284 bytes, 71 words, DAX RX on UDP 4993. Only synthetic samples.
+        val id = 0x04000008
+        val body = ByteBuffer.allocate(284)
+            .putInt(0x38590047).putInt(id).putLong(0x00001c2d534c0123L)
+            .putInt(0).putLong(0).putShort(1234).array()
+        val decoded = DaxVita.decode(body, body.size, id)!!
+        assertEquals(128, decoded.samples.size)
+        assertEquals(1234, decoded.samples.first().toInt())
+        assertEquals(9, decoded.sequence)
+        assertNull(DaxVita.decode(body, body.size, id + 1))
+        ByteBuffer.wrap(body).putInt(12, 0x534c8004)
+        assertNull(DaxVita.decode(body, body.size, id))
+    }
+
     @Test fun malformedAndUnrelatedPacketsAreRejected() {
         val packet = DaxVita.encode(rx, 2, ShortArray(128), 0)
         for (len in -1 until packet.size) assertNull(DaxVita.decode(packet, len, rx))

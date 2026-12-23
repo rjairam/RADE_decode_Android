@@ -14,7 +14,8 @@ internal class FakeFlexRadio(
     private val confirmTx: Boolean = true,
     private val sendStreamIds: Boolean = true,
     private val wan: Boolean = false,
-    private val legacyTx: Boolean = false
+    private val legacyTx: Boolean = false,
+    private val restoreRadio: Boolean = false
 ) : Closeable {
     private val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
     val port get() = server.localPort
@@ -34,7 +35,10 @@ internal class FakeFlexRadio(
         send("HAABBCCDD")
     }
 
-    private fun publishSlice() = send("S0|slice 2 in_use=1 RF_frequency=14.236000 client_handle=$owner index_letter=A mode=DIGU tx=1 active=1 dax=1")
+    private var dial = if (restoreRadio) "14.100000" else "14.236000"
+    private var sideband = if (restoreRadio) "USB" else "DIGU"
+
+    private fun publishSlice() = send("S0|slice 2 in_use=1 RF_frequency=$dial client_handle=$owner index_letter=A mode=$sideband tx=1 active=1 dax=1")
 
     private val worker = thread(name = "simulated-FlexRadio", isDaemon = true) {
         try {
@@ -54,14 +58,20 @@ internal class FakeFlexRadio(
                         cmd.startsWith("client bind ") -> result = owner
                         cmd == "sub radio all" -> send("S0|interlock state=READY tx_client_handle=0x00000000 tx_allowed=1")
                         cmd == "sub tx all" -> send("S0|transmit dax=" + if (attach) "1" else "0")
-                        cmd == "sub slice all" && attach -> publishSlice()
-                        cmd == "slice list" && attach -> result = "2 "
+                        cmd == "sub slice all" && (attach || restoreRadio) -> publishSlice()
+                        cmd == "slice list" && (attach || restoreRadio) -> result = "2 "
                         cmd.startsWith("slice create") -> {
                             publishSlice()
                             result = "2"
                         }
-                        cmd.startsWith("slice tune 2 ") -> send("S0|slice 2 RF_frequency=" + cmd.split(" ")[3])
-                        cmd.startsWith("slice set 2 ") -> send("S0|slice 2 " + cmd.substringAfter("slice set 2 "))
+                        cmd.startsWith("slice tune 2 ") -> {
+                            dial = cmd.split(" ")[3]
+                            if (!restoreRadio) send("S0|slice 2 RF_frequency=$dial")
+                        }
+                        cmd.startsWith("slice set 2 ") -> {
+                            if (cmd.contains("mode=")) sideband = cmd.substringAfter("mode=")
+                            if (!restoreRadio) send("S0|slice 2 " + cmd.substringAfter("slice set 2 "))
+                        }
                         cmd.startsWith("transmit set ") -> send("S0|transmit " + cmd.substringAfter("transmit set "))
                         cmd.startsWith("stream create type=dax_") -> {
                             val tx = cmd.contains("dax_tx")

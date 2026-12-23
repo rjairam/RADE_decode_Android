@@ -18,6 +18,29 @@ import java.net.SocketTimeoutException
 class FlexSessionTest {
     private val host = InetAddress.getByName("127.0.0.1")
 
+    @Test fun restoredFrequencyAndMissingDaxDoNotPreventTuning() = runBlocking {
+        FakeFlexRadio(restoreRadio = true).use { radio ->
+            val session = FlexSession(FlexSettings("127.0.0.1", radio.port, initialHz = 14_236_000))
+            val updates = kotlinx.coroutines.flow.MutableStateFlow(0L)
+            val job = launch { session.run { updates.value = it.freqHz } }
+            try {
+                withTimeout(6000) { while (updates.value != 14_236_000L) delay(10) }
+                assertTrue("slice tune 2 14.236000 autopan=1" in radio.commands)
+                // Outlast the old 12 s audio watchdog. TCP and tuning must stay live.
+                delay(13_000)
+                assertTrue(session.isConnected)
+                assertFalse(session.audioLinkUp)
+                assertFalse(session.setPtt(true))
+                assertTrue(session.tune(7_177_000))
+                withTimeout(2000) { while (updates.value != 7_177_000L) delay(10) }
+                assertTrue("slice set 2 mode=DIGL" in radio.commands)
+            } finally {
+                job.cancelAndJoin()
+            }
+            assertTrue(radio.commands.none { it.startsWith("xmit") || it.startsWith("slice remove") })
+        }
+    }
+
     private fun exercise(
         enableTx: Boolean,
         connected: suspend (FlexSession, FakeFlexRadio, DatagramSocket) -> Unit

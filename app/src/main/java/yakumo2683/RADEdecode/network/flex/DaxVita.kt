@@ -18,8 +18,13 @@ internal object DaxVita {
         if (length !in 16..data.size) return null
         val packet = ByteBuffer.wrap(data, 0, length)
         val flags = packet.short.toInt()
-        // Packet type 1, stream ID and class present. The trailer is optional.
-        if (flags and 0xf800 != 0x1800 || (packet.short.toInt() and 0xffff) * 4 != length) return null
+        // FLEX radios use both IF Data (type 1) and Extended Data (type 3)
+        // for DAX RX. Both must have a stream ID, class ID and exact word count.
+        when (flags and 0xf800) {
+            0x1800, 0x3800 -> Unit
+            else -> return null
+        }
+        if ((packet.short.toInt() and 0xffff) * 4 != length) return null
         if (packet.int != streamId || packet.int != OUI) return null
         val stereo = when (packet.int) {
             MONO -> false
