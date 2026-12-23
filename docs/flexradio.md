@@ -1,15 +1,15 @@
-# RADE Flex
+# FlexRadio setup for RADE Connect
 
-This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. [Download RADE Flex 1.0.0](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-1.0.0) for ARM64 Android devices.
+This fork adds a native SmartSDR network client for FreeDV RADE. It targets FLEX-6000 and FLEX-8000 radios running SmartSDR v3 or later. [Download RADE Connect 1.0.1](https://github.com/rjairam/RADE_decode_Android/releases/tag/connect-1.0.1) for ARM64 Android devices.
 
 In a live receive-only test, Preview 10 used a remembered SmartLink login, matched the locally verified radio certificate, opened its own slice at the saved frequency and received 725,120 DAX samples over 30 seconds. A previous LAN test over a VPN confirmed standalone tuning to 14.236 MHz in DIGU. These checks covered one radio. Transmission, RF power changes and interoperability across firmware versions still need live testing.
 
 ## First connection on the LAN
 
-1. Install RADE Flex on a 64-bit ARM device running Android 8 or later. Its package is `io.github.rjairam.radeflex`. It installs alongside RADE Flex Preview and the upstream app with separate settings, permissions, logins and radio certificate pins.
+1. Install [`RADE-Connect-1.0.1-arm64.apk`](https://github.com/rjairam/RADE_decode_Android/releases/download/connect-1.0.1/RADE-Connect-1.0.1-arm64.apk) on a 64-bit ARM device running Android 8 or later. RADE Connect updates RADE Flex 1.0.0 in place with the same package (`io.github.rjairam.radeflex`) and signing key. Preview 10 and the upstream app have separate settings and SmartLink data.
 2. Stop any active receiver. Choose **Rig → FlexRadio → Local network**. Tap **Discover radios** on the radio’s own LAN, or enter its address manually. Discovery listens for UDP broadcasts on 4992. SmartSDR control normally uses TCP 4992. Use the local option only on a trusted LAN or VPN.
 3. Pick a DAX RX channel from 1 to 8. Leave **Slice ID** blank for an independent station. The app requests a GUI slot, uses a slice restored to its own station or creates one, and tunes it to the last saved dial frequency (14.236 MHz by default). You can set that frequency before connecting. Use an unused DAX channel.
-4. To follow an existing SmartSDR station instead, enter its **numeric slice ID** (0–7) and match its existing DAX RX channel. The numeric ID may differ from the displayed letter. This mode binds to that station. Tuning from RADE changes that slice for both clients.
+4. To follow an existing SmartSDR station instead, enter its **numeric slice ID** (0–7) and match its existing DAX RX channel. The numeric ID may differ from the displayed letter. This mode binds to that station. Tuning from RADE Connect changes that slice for both clients.
 5. For a receive-only first test, switch **Allow transmit** off before tapping **Connect**. Wait for **DAX audio received**. On the Receiver tab, tap **Start**. The analog monitor plays the raw slice audio. The normal receiver decodes RADE. FreeDV Reporter follows the slice frequency when enabled.
 6. On the Rig tab, enter a frequency in kHz and tap **Set**. For 14.236 MHz, enter `14236`. The app asks the radio for a fresh slice report after tuning, then saves the confirmed frequency. Confirm the filter on the radio.
 7. You can also tap any station with a valid frequency in **Stations**. This uses the same tuning and sideband controls as **Set**. The dial above the list and check marks on matching rows follow the radio’s reported frequency. Attaching to an existing slice means a tap will also retune that slice in SmartSDR.
@@ -48,7 +48,7 @@ Preview 6 verification used read-only status reports on a physical radio. Power 
 
 ## Transmit checks
 
-**Allow transmit** defaults to on for both Local network and SmartLink. RADE remembers your choice separately for each connection type across disconnects and restarts. To change it, disconnect, set the switch and reconnect. Receive-only mode never requests a TX stream.
+**Allow transmit** defaults to on for both Local network and SmartLink. RADE Connect remembers your choice separately for each connection type across disconnects and restarts. To change it, disconnect, set the switch and reconnect. Receive-only mode never requests a TX stream.
 
 With transmission enabled, connecting can select the TX slice and claim DAX TX from another client. Connecting alone does not key the radio. On an attached station, select the correct TX slice and enable DAX TX in SmartSDR first. Verify your station configuration before switching clients.
 
@@ -65,12 +65,12 @@ See [SmartLink setup and credentials](flex-smartlink.md). Pair the radio certifi
 Use JDK 21, Android SDK 35 and CMake 3.22.1. The Gradle wrapper resolves the NDK and the native build fetches Oboe. Put your SDK path in `local.properties` or set `ANDROID_HOME`. No SmartLink credentials are required to build, test or use LAN mode.
 
 ```sh
-git clone --branch flex-1.0.0 https://github.com/rjairam/RADE_decode_Android.git
+git clone --branch connect-1.0.1 https://github.com/rjairam/RADE_decode_Android.git
 cd RADE_decode_Android
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
-For the non-debug APK, see the [release and signature guide](flex-release.md). The installable development APK is `app/build/outputs/apk/debug/app-debug.apk`. For Android instrumentation tests use a dedicated ARM64 emulator and run `./gradlew :app:connectedDebugAndroidTest`. The separate host Hamlib tests need the [patched daemon](../tools/hamlib/README.md). Never commit local properties, app data, signing keys or build outputs.
+For the non-debug APK, see the [release and signature guide](flex-release.md). The RADE Connect Preview development APK is `app/build/outputs/apk/debug/app-debug.apk`. For Android instrumentation tests use a dedicated ARM64 emulator and run `./gradlew :app:connectedDebugAndroidTest`. The separate host Hamlib tests need the [patched daemon](../tools/hamlib/README.md). Never commit local properties, app data, signing keys or build outputs.
 
 The protocol tests use synthetic control replies and local TCP/UDP sockets. They cover radio discovery, slice binding, stream ownership, interlock changes, SmartLink registration and endpoint selection, certificate checks, both IF and Extended Data DAX packets, tuning without an automatic frequency report, silent DAX streams and cleanup on failure. Android tests exercise the 24 kHz native receiver, Keystore storage and UI state without a real account.
 

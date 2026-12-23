@@ -1,4 +1,4 @@
-// Modified 2026-12-22 for the RADE Flex app and separate fork release identity.
+// Modified 2026-12-22 for RADE Connect and its separate fork release identity.
 import java.util.Properties
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -118,7 +118,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".flexdebug"
-            versionNameSuffix = "-flex-preview10"
+            versionNameSuffix = "-connect-preview"
         }
         release {
             signingConfig = signingConfigs.getByName("release")
@@ -173,8 +173,8 @@ android {
 androidComponents.onVariants(androidComponents.selector().withBuildType("flexRelease")) { variant ->
     variant.applicationId.set("io.github.rjairam.radeflex")
     variant.outputs.forEach { output ->
-        output.versionCode.set(10000)
-        output.versionName.set("1.0.0")
+        output.versionCode.set(10001)
+        output.versionName.set("1.0.1")
     }
 }
 

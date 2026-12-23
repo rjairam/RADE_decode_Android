@@ -1,6 +1,8 @@
-# RADE_decode — FreeDV RADE Digital Voice Transceiver for Android
+# RADE Connect — FreeDV RADE Digital Voice Transceiver for Android
 
-> **[Download RADE Flex 1.0.0 for Android](https://github.com/rjairam/RADE_decode_Android/releases/tag/flex-1.0.0) · 2026-12-22**
+> **[Download RADE Connect 1.0.1 for Android](https://github.com/rjairam/RADE_decode_Android/releases/download/connect-1.0.1/RADE-Connect-1.0.1-arm64.apk)** · [Release notes and source](https://github.com/rjairam/RADE_decode_Android/releases/tag/connect-1.0.1)
+>
+> RADE Flex is now **RADE Connect**. Install this update over RADE Flex 1.0.0 to keep your settings, recordings and SmartLink data. Preview 10 remains a separate app.
 >
 > This public fork adds **Rig → FlexRadio** for LAN and SmartLink with DAX receive and optional transmit. The APK at the repository root and the upstream releases predate these changes. See the [setup and test guide](docs/flexradio.md) and [SmartLink configuration](docs/flex-smartlink.md).
 >
@@ -15,19 +17,20 @@
 
 **English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-**RADE_decode** turns an Android phone or tablet into a complete **FreeDV RADE**
+**RADE Connect** turns an Android phone or tablet into a complete **FreeDV RADE**
 digital voice station for HF amateur radio. It receives *and* transmits the RADE
 (Radio Autoencoder) waveform in real time, entirely on the device, neural vocoder
 included, and it works with stations that run RADE V1 in FreeDV on a PC
 (freedv-gui 2.x).
 
-Plug the phone into an SSB transceiver with a USB cable, or use no cable at all:
-an Icom radio's network server over Wi-Fi, a **Hermes-Lite 2** on your LAN with
-the phone as the SDR host, or Thetis on a PC through VBAN audio. Rig control,
+Connect an SSB transceiver over USB or use a **FlexRadio** over LAN or
+SmartLink. Other network options include an Icom radio over Wi-Fi, a
+**Hermes-Lite 2** with the phone as the SDR host, and Thetis on a PC over
+VBAN audio. Rig control,
 FreeDV Reporter spotting, a live station list and map, and a reception log are
 built in.
 
-> RADE Flex 1.0.0 is based on upstream v1.6.37. See the [fork releases](https://github.com/rjairam/RADE_decode_Android/releases) and [upstream release notes](docs/release-notes/).
+> RADE Connect 1.0.1 is based on upstream v1.6.37. See the [fork releases](https://github.com/rjairam/RADE_decode_Android/releases) and [upstream release notes](docs/release-notes/).
 
 ---
 
@@ -85,7 +88,7 @@ project's C implementation ([rade_c](https://github.com/freedv/rade_c)):
 - TX level controls, with ALC guidance in the UI
 
 **Radio connections** (Rig tab)
-- **[FlexRadio preview](docs/flexradio.md)** supports direct SmartSDR control, LAN discovery, SmartLink, slice tuning, DAX audio, RF power adjustment, and forward power and SWR meters. **Allow transmit** defaults to on. Switch it off before connecting for receive-only operation.
+- **[FlexRadio](docs/flexradio.md)** supports direct SmartSDR control, LAN discovery, SmartLink, slice tuning, DAX audio, RF power adjustment, and forward power and SWR meters. **Allow transmit** defaults to on. Switch it off before connecting for receive-only operation.
 - **Serial (local):** a USB CAT cable and the bundled **Hamlib 4.7.2** `rigctld`:
   180+ rig models, no PC needed
 - **TCP (rigctld):** a rigctld-compatible server on your network, with a
@@ -138,8 +141,7 @@ project's C implementation ([rade_c](https://github.com/freedv/rade_c)):
 
 ## Installation
 
-1. Download the **RADE Flex ARM64 APK** from the
-   [latest release](https://github.com/rjairam/RADE_decode_Android/releases/latest).
+1. Download [`RADE-Connect-1.0.1-arm64.apk`](https://github.com/rjairam/RADE_decode_Android/releases/download/connect-1.0.1/RADE-Connect-1.0.1-arm64.apk) for ARM64 devices running Android 8 or later.
 2. Allow installation from this source when Android asks, then install the APK.
 3. The first time you press **START**, grant the microphone permission. Android 12
    and later also asks for *Nearby devices*, which Bluetooth audio needs; it is
@@ -147,9 +149,9 @@ project's C implementation ([rade_c](https://github.com/freedv/rade_c)):
 4. Follow the battery-optimization dialog so that decoding keeps running in the
    background.
 
-**Moving from Preview 10 or the upstream app** — RADE Flex installs separately. You can keep both apps. Settings, recordings, permissions and SmartLink sessions remain with the original app. Sign in again and pair the radio on a trusted LAN. For receive-only use, disable **Allow transmit** separately for LAN and SmartLink before connecting.
+**Moving from Preview 10 or the upstream app** — RADE Connect installs alongside these apps. Their settings, recordings, permissions and SmartLink sessions stay separate. Sign in and pair the radio in RADE Connect on a trusted LAN. For receive-only use, turn off **Allow transmit** separately for LAN and SmartLink before connecting.
 
-**Updating RADE Flex** — Install newer signed RADE Flex releases over this app to keep its data. Read the [build and signature guide](docs/flex-release.md) to verify a download or build from source.
+**Updating from RADE Flex 1.0.0** — Install the APK over your existing app without uninstalling it. RADE Connect uses the same application ID and signing key. See the [build and signature guide](docs/flex-release.md) to verify a download or build from source.
 
 ## Connecting a radio
 
@@ -370,7 +372,7 @@ its decoded audio is saved as a WAV file that you can replay or share.
 **Hold-to-Talk.** With **Settings → PTT → Hold-to-Talk PTT** on, the TX button
 works like a walkie-talkie: hold it to transmit, release it to receive.
 
-**FlexRadio transmit meters.** Preview 5 shows the radio’s measured forward RF
+**FlexRadio transmit meters.** RADE Connect shows the radio’s measured forward RF
 power in watts and SWR above the microphone meter. A dash means the reading is
 missing or stale. The same readings appear in compact form on Stations and Map.
 See [meter behavior and testing](docs/flexradio.md#transmit-meters).
@@ -402,7 +404,7 @@ what it is doing: `TX`, or what it receives (`RX K1ABC 12 dB`). Filter the list
 by band, and sort it by frequency (the default: the stations on one frequency
 are grouped under a header), callsign, or latest report.
 
-In Flex Preview 3, **tap a station to tune your connected radio**. Each row uses
+**Tap a station to tune your connected radio.** Each row uses
 the exact frequency the station reported, even when the group heading rounds it
 to the nearest kHz. A check mark shows which stations match your current dial.
 You can tune to a station marked TX while you are receiving. Tuning is disabled
@@ -564,7 +566,7 @@ TX:  microphone (48 kHz)
 ### Building from source
 
 ```bash
-git clone --branch flex-1.0.0 https://github.com/rjairam/RADE_decode_Android.git
+git clone --branch connect-1.0.1 https://github.com/rjairam/RADE_decode_Android.git
 cd RADE_decode_Android
 ./gradlew :app:assembleFlexRelease   # unsigned release for separate signing
 ./gradlew assembleDebug          # installable development APK
@@ -579,7 +581,7 @@ cd RADE_decode_Android
   needed once). Opus and the RADE modem are vendored in the repository
 - The output is **arm64-v8a only**. Test on a real device or an arm64 emulator
   image
-- Open the folder containing `settings.gradle.kts` in Android Studio. Choose `debug` for development or `flexRelease` for the [independently signed fork](docs/flex-release.md). The original `release` variant is reserved for upstream.
+- Open the folder containing `settings.gradle.kts` in Android Studio. Choose `debug` for RADE Connect Preview or `flexRelease` for [RADE Connect](docs/flex-release.md). The original `release` variant is reserved for upstream.
 
 ### Tests and maintenance
 

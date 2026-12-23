@@ -148,7 +148,7 @@ internal object SmartLinkAuth {
         if (remaining <= 0) return null
         val code = callbackCode(request[1], host, state)
         val status = if (code == null) "400 Bad Request" else "200 OK"
-        val text = if (code.isNullOrEmpty()) "Sign-in was not completed." else "Return to RADE Decode to finish signing in."
+        val text = if (code.isNullOrEmpty()) "Sign-in was not completed." else "Return to RADE Connect to finish signing in."
         val response = "HTTP/1.1 $status\r\nConnection: close\r\nCache-Control: no-store\r\n" +
             "Referrer-Policy: no-referrer\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n$text"
         socket.getOutputStream().write(response.toByteArray())

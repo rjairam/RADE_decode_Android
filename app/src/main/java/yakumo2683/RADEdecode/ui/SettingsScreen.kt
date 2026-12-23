@@ -945,7 +945,7 @@ fun SettingsScreen(viewModel: TransceiverViewModel = viewModel()) {
                 val uriHandler = LocalUriHandler.current
                 TextButton(onClick = {
                     uriHandler.openUri("https://github.com/rjairam/RADE_decode_Android/releases")
-                }) { Text("RADE Flex · Source and licenses") }
+                }) { Text(stringResource(R.string.source_and_licenses, appLabel)) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
