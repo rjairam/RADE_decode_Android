@@ -1,4 +1,4 @@
-// Modified 2026-12-22 for station tap tuning in RADE Flex Preview.
+// Modified 2026-12-22 for station tap tuning in RADE Connect.
 package yakumo2683.RADEdecode
 
 import android.app.Activity

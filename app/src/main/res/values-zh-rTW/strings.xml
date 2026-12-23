@@ -83,7 +83,7 @@
     <string name="stations_sort_callsign_menu">呼號 A → Z</string>
     <string name="stations_sort_recent_menu">最近活動</string>
     <string name="stations_frequency_unknown">頻率未知</string>
-    <!-- Station tap tuning added 2026-12-22 for RADE Flex Preview. -->
+    <!-- Station tap tuning added 2026-12-22 for RADE Connect. -->
     <string name="stations_tune_hint">點選電臺即可調頻</string>
     <string name="stations_tune_connect">請先在「電台」中連接無線電設備</string>
     <string name="stations_tune_tx">發射時無法調頻</string>
@@ -250,7 +250,7 @@
     <string name="btn_set">設定</string>
     <string name="header_mode">模式</string>
     <string name="rig_no_mode">---</string>
-    <!-- Digital sideband controls added 2026-12-22 for RADE Flex Preview. -->
+    <!-- Digital sideband controls added 2026-12-22 for RADE Connect. -->
     <string name="rig_sideband_auto">自動</string>
     <string name="rig_sideband_manual">調頻時維持 %1$s。</string>
     <string name="rig_sideband_v1">RADE V1 在低於 10 MHz 時使用 DIGL，其餘頻率使用 DIGU。</string>

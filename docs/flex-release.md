@@ -4,7 +4,7 @@
 
 Download [`RADE-Connect-1.0.1-arm64.apk`](https://github.com/rjairam/RADE_decode_Android/releases/download/connect-1.0.1/RADE-Connect-1.0.1-arm64.apk) from [GitHub Releases](https://github.com/rjairam/RADE_decode_Android/releases/tag/connect-1.0.1). RADE Connect 1.0.1 requires a 64-bit ARM device running Android 8 or later.
 
-**Upgrading from RADE Flex 1.0.0** — Install the APK over the existing app. The package (`io.github.rjairam.radeflex`) and signing key are unchanged. Android keeps your settings, recordings, saved sign-in and radio certificate pins.
+**Upgrading from version 1.0.0** — Install the APK over the existing app. The package (`io.github.rjairam.radeflex`) and signing key are unchanged. Android keeps your settings, recordings, saved sign-in and radio certificate pins.
 
 **Moving from Preview 10 or the upstream app** — Those apps can stay installed. Each has separate app data. Disconnect the other client before using the same radio resources. Grant permissions and [pair SmartLink](flex-smartlink.md) in RADE Connect. **Allow transmit** defaults to on. Turn it off in each connection mode you use for receive-only operation before connecting.
 

@@ -1,4 +1,4 @@
-// Modified 2026-12-22 for RADE Flex Preview to clarify combined licensing and source access.
+// Modified 2026-12-22 for RADE Connect to clarify combined licensing and source access.
 package yakumo2683.RADEdecode.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult

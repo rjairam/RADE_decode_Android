@@ -7,7 +7,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2 -ffast-math")
 
 set(CPP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
-# Modified 2026-12-22 for RADE Flex Preview to omit local paths from native code.
+# Modified 2026-12-22 for RADE Connect to omit local paths from native code.
 if(ANDROID AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     get_filename_component(RADE_SOURCE_ROOT "${CPP_DIR}/../../../.." ABSOLUTE)
     add_compile_options("-ffile-prefix-map=${RADE_SOURCE_ROOT}=.")

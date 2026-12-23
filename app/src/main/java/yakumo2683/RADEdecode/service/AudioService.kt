@@ -1,4 +1,4 @@
-// Modified 2026-12-22 for RADE Flex Preview to support and test the FlexRadio preview.
+// Modified 2026-12-22 to support FlexRadio connections in RADE Connect.
 package yakumo2683.RADEdecode.service
 
 import android.Manifest

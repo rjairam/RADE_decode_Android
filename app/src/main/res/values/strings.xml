@@ -88,7 +88,7 @@
     <string name="stations_sort_callsign_menu">Callsign A–Z</string>
     <string name="stations_sort_recent_menu">Most recent activity</string>
     <string name="stations_frequency_unknown">No frequency</string>
-    <!-- Station tap tuning added 2026-12-22 for RADE Flex Preview. -->
+    <!-- Station tap tuning added 2026-12-22 for RADE Connect. -->
     <string name="stations_tune_hint">Tap a station to tune</string>
     <string name="stations_tune_connect">Connect a radio in Rig to tune</string>
     <string name="stations_tune_tx">Tuning paused during transmit</string>
@@ -258,7 +258,7 @@
     <string name="btn_set">SET</string>
     <string name="header_mode">MODE</string>
     <string name="rig_no_mode">---</string>
-    <!-- Digital sideband controls added 2026-12-22 for RADE Flex Preview. -->
+    <!-- Digital sideband controls added 2026-12-22 for RADE Connect. -->
     <string name="rig_sideband_auto">Auto</string>
     <string name="rig_sideband_manual">Keep %1$s when tuning.</string>
     <string name="rig_sideband_v1">RADE V1 uses DIGL below 10 MHz and DIGU otherwise.</string>

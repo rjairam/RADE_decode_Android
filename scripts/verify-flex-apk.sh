@@ -28,15 +28,24 @@ for version in 2 3; do
   }
 done
 badging="$("$tools/aapt2" dump badging "$apk")"
-label="RADE Connect"
-# The initial release shares this certificate and application ID.
-if [[ "$badging" == *"versionCode='10000' versionName='1.0.0'"* ]]; then
-  label="RADE Flex"
-fi
 if [[ "$badging" != "package: name='io.github.rjairam.radeflex' "* ]] ||
-    grep -q '^application-debuggable' <<< "$badging" ||
-    ! grep -qx "application-label:'$label'" <<< "$badging"; then
+    grep -q '^application-debuggable' <<< "$badging"; then
   echo "Unexpected app identity or debuggable APK." >&2
   exit 1
 fi
-echo "Verified $label release package, v2/v3 signatures and signing certificate."
+# Version 1.0.0 predates the current app label. Accept only the published archive.
+if [[ "$badging" == *"versionCode='10000' versionName='1.0.0'"* ]]; then
+  if command -v sha256sum >/dev/null; then
+    digest="$(sha256sum < "$apk")"
+  else
+    digest="$(shasum -a 256 < "$apk")"
+  fi
+  if [[ "${digest%% *}" != "947bcb4ebe2451f9cc60ec277beefcdbfea9e307fc5980dbca31c7ca46cd54a3" ]]; then
+    echo "APK differs from the original 1.0.0 archive." >&2
+    exit 1
+  fi
+elif ! grep -qx "application-label:'RADE Connect'" <<< "$badging"; then
+  echo "Unexpected app label." >&2
+  exit 1
+fi
+echo "Verified release package, v2/v3 signatures and signing certificate."

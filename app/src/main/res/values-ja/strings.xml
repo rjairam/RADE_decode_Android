@@ -83,7 +83,7 @@
     <string name="stations_sort_callsign_menu">コールサイン A → Z</string>
     <string name="stations_sort_recent_menu">更新が新しい順</string>
     <string name="stations_frequency_unknown">周波数不明</string>
-    <!-- Station tap tuning added 2026-12-22 for RADE Flex Preview. -->
+    <!-- Station tap tuning added 2026-12-22 for RADE Connect. -->
     <string name="stations_tune_hint">局をタップして周波数を合わせる</string>
     <string name="stations_tune_connect">「リグ」で無線機を接続してください</string>
     <string name="stations_tune_tx">送信中は周波数を変更できません</string>
@@ -251,7 +251,7 @@
     <string name="btn_set">設定</string>
     <string name="header_mode">モード</string>
     <string name="rig_no_mode">---</string>
-    <!-- Digital sideband controls added 2026-12-22 for RADE Flex Preview. -->
+    <!-- Digital sideband controls added 2026-12-22 for RADE Connect. -->
     <string name="rig_sideband_auto">自動</string>
     <string name="rig_sideband_manual">選局時も %1$s を維持します。</string>
     <string name="rig_sideband_v1">RADE V1 は 10 MHz 未満で DIGL、それ以外で DIGU を使用します。</string>

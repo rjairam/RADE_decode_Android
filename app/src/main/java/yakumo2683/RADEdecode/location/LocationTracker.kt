@@ -1,4 +1,4 @@
-// Modified 2026-12-22 for RADE Flex Preview to use Android location providers.
+// Modified 2026-12-22 for RADE Connect to use Android location providers.
 package yakumo2683.RADEdecode.location
 
 import android.Manifest

@@ -2,7 +2,7 @@
 
 This experimental implementation connects to a radio already registered to your SmartLink account. It requires a compatible FlexRadio application registration. A SmartLink account alone does not give an app a client ID. Local FlexRadio operation works independently of SmartLink.
 
-The [RADE Connect 1.0.1 APK](https://github.com/rjairam/RADE_decode_Android/releases/tag/connect-1.0.1) supports **Use email and password**. An in-place update from RADE Flex 1.0.0 keeps your saved login and paired radio certificates. If you used Preview 10, sign in and pair the radio again in RADE Connect on your trusted LAN. Browser sign-in needs a separate callback-enabled registration. **For receive only, turn off Allow transmit before connecting.**
+The [RADE Connect 1.0.1 APK](https://github.com/rjairam/RADE_decode_Android/releases/tag/connect-1.0.1) supports **Use email and password**. An in-place update from version 1.0.0 keeps your saved login and paired radio certificates. If you used Preview 10, sign in and pair the radio again in RADE Connect on your trusted LAN. Browser sign-in needs a separate callback-enabled registration. **For receive only, turn off Allow transmit before connecting.**
 
 ## Provision the application
 

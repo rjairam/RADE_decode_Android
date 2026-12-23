@@ -2,7 +2,7 @@
 
 > **[Download RADE Connect 1.0.1 for Android](https://github.com/rjairam/RADE_decode_Android/releases/download/connect-1.0.1/RADE-Connect-1.0.1-arm64.apk)** · [Release notes and source](https://github.com/rjairam/RADE_decode_Android/releases/tag/connect-1.0.1)
 >
-> RADE Flex is now **RADE Connect**. Install this update over RADE Flex 1.0.0 to keep your settings, recordings and SmartLink data. Preview 10 remains a separate app.
+> Install RADE Connect over version 1.0.0 to keep your settings, recordings and SmartLink data. Preview 10 remains a separate app.
 >
 > This public fork adds **Rig → FlexRadio** for LAN and SmartLink with DAX receive and optional transmit. The APK at the repository root and the upstream releases predate these changes. See the [setup and test guide](docs/flexradio.md) and [SmartLink configuration](docs/flex-smartlink.md).
 >
@@ -151,7 +151,7 @@ project's C implementation ([rade_c](https://github.com/freedv/rade_c)):
 
 **Moving from Preview 10 or the upstream app** — RADE Connect installs alongside these apps. Their settings, recordings, permissions and SmartLink sessions stay separate. Sign in and pair the radio in RADE Connect on a trusted LAN. For receive-only use, turn off **Allow transmit** separately for LAN and SmartLink before connecting.
 
-**Updating from RADE Flex 1.0.0** — Install the APK over your existing app without uninstalling it. RADE Connect uses the same application ID and signing key. See the [build and signature guide](docs/flex-release.md) to verify a download or build from source.
+**Updating from version 1.0.0** — Install the APK over your existing app without uninstalling it. RADE Connect uses the same application ID and signing key. See the [build and signature guide](docs/flex-release.md) to verify a download or build from source.
 
 ## Connecting a radio
 
